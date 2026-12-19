@@ -236,7 +236,7 @@ public partial class MainWindow : Window
             else if (_providerView.IsEmpty)
             {
                 RightEmptyGlyph.Text = "\uE721";
-                RightEmptyBadge.SetResourceReference(Border.BackgroundProperty, "SubtleFillColorSecondaryBrush");
+                RightEmptyBadge.SetResourceReference(Border.BackgroundProperty, "ChipBackgroundBrush");
                 RightEmptyGlyph.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
                 RightEmptyTitle.Text = "没有匹配的 Provider";
                 RightEmptyHint.Text = "换个关键词，或清空左侧搜索框";
@@ -244,7 +244,7 @@ public partial class MainWindow : Window
             else
             {
                 RightEmptyGlyph.Text = "\uE8B7";
-                RightEmptyBadge.SetResourceReference(Border.BackgroundProperty, "SubtleFillColorSecondaryBrush");
+                RightEmptyBadge.SetResourceReference(Border.BackgroundProperty, "ChipBackgroundBrush");
                 RightEmptyGlyph.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
                 RightEmptyTitle.Text = "未选择 Provider";
                 RightEmptyHint.Text = "在左侧选择一个 Provider 查看或编辑";

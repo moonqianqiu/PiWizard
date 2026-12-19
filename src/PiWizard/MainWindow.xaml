@@ -31,7 +31,7 @@
                      Title="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}"/>
 
         <!-- ==================== 左侧导航栏 ==================== -->
-        <Grid Grid.Row="1" Grid.Column="0">
+        <Grid Grid.Row="1" Grid.Column="0" Background="{DynamicResource SidebarBackgroundBrush}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
@@ -156,7 +156,7 @@
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
                                     <!-- 首字母头像 -->
-                                    <Border Width="32" Height="32" CornerRadius="8" Background="{DynamicResource SubtleFillColorSecondaryBrush}">
+                                    <Border Width="32" Height="32" CornerRadius="8" Background="{DynamicResource ChipBackgroundBrush}">
                                         <TextBlock Text="{Binding Initial}" FontSize="13" FontWeight="SemiBold"
                                                    Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
                                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -164,11 +164,11 @@
                                     <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="{Binding Id}" FontSize="13" FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}"
                                                        TextTrimming="CharacterEllipsis" MaxWidth="140"/>
-                                            <Border Margin="6,0,0,0" Padding="6,1"
-                                                    Background="{DynamicResource AccentFillColorTertiaryBrush}">
-                                                <Border.Style>
-                                                    <Style TargetType="Border" BasedOn="{StaticResource PillBorder}">
+                                            <Grid Margin="6,0,0,0">
+                                                <Grid.Style>
+                                                    <Style TargetType="Grid">
                                                         <Setter Property="Visibility" Value="Collapsed"/>
                                                         <Style.Triggers>
                                                             <DataTrigger Binding="{Binding IsBuiltin}" Value="True">
@@ -176,10 +176,14 @@
                                                             </DataTrigger>
                                                         </Style.Triggers>
                                                     </Style>
-                                                </Border.Style>
-                                                <TextBlock Text="内置" FontSize="10" FontWeight="SemiBold"
-                                                           Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
-                                            </Border>
+                                                </Grid.Style>
+                                                <!-- 半透明强调色打底，前景用 AccentText，浅/深色下都保持足够对比 -->
+                                                <Border CornerRadius="10" Background="{DynamicResource AccentFillColorDefaultBrush}" Opacity="0.16"/>
+                                                <Border CornerRadius="10" Padding="6,1">
+                                                    <TextBlock Text="内置" FontSize="10" FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                                                </Border>
+                                            </Grid>
                                         </StackPanel>
                                         <TextBlock Text="{Binding MetaText}" FontSize="11"
                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
@@ -235,11 +239,13 @@
                     <StackPanel Orientation="Horizontal">
                         <TextBlock x:Name="ProviderTitle" Text="未选择 Provider" FontSize="22" FontWeight="SemiBold"
                                    TextTrimming="CharacterEllipsis" MaxWidth="480" VerticalAlignment="Center"/>
-                        <Border x:Name="BuiltinBadge" Margin="10,2,0,0" Padding="8,2" CornerRadius="9"
-                                Background="{DynamicResource AccentFillColorTertiaryBrush}" Visibility="Collapsed" VerticalAlignment="Center">
-                            <TextBlock Text="内置 Provider" FontSize="11" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
-                        </Border>
+                        <Grid x:Name="BuiltinBadge" Margin="10,2,0,0" VerticalAlignment="Center" Visibility="Collapsed">
+                            <Border CornerRadius="9" Background="{DynamicResource AccentFillColorDefaultBrush}" Opacity="0.16"/>
+                            <Border Padding="8,2">
+                                <TextBlock Text="内置 Provider" FontSize="11" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                            </Border>
+                        </Grid>
                     </StackPanel>
 
                     <WrapPanel x:Name="SummaryPanel" Margin="0,10,0,0" Orientation="Horizontal">
@@ -382,7 +388,7 @@
                                                 <DataTemplate>
                                                     <Border x:Name="Pill" CornerRadius="9" Padding="8,2" VerticalAlignment="Center"
                                                             HorizontalAlignment="Left"
-                                                            Background="{DynamicResource SubtleFillColorSecondaryBrush}">
+                                                            Background="{DynamicResource ChipBackgroundBrush}">
                                                         <TextBlock x:Name="Txt" Text="{Binding Reasoning}" FontSize="11.5"
                                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                                                     </Border>
@@ -399,7 +405,7 @@
                                             <DataGridTemplateColumn.CellTemplate>
                                                 <DataTemplate>
                                                     <Border CornerRadius="9" Padding="8,2" VerticalAlignment="Center" HorizontalAlignment="Left"
-                                                            Background="{DynamicResource SubtleFillColorSecondaryBrush}">
+                                                            Background="{DynamicResource ChipBackgroundBrush}">
                                                         <TextBlock Text="{Binding Inputs}" FontSize="11.5"
                                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                                                     </Border>
@@ -413,7 +419,7 @@
 
                                 <StackPanel x:Name="ModelEmpty" VerticalAlignment="Center" HorizontalAlignment="Center"
                                             Margin="0,60,0,60" Visibility="Collapsed">
-                                    <Border Width="44" Height="44" CornerRadius="22" Background="{DynamicResource SubtleFillColorSecondaryBrush}" HorizontalAlignment="Center">
+                                    <Border Width="44" Height="44" CornerRadius="22" Background="{DynamicResource ChipBackgroundBrush}" HorizontalAlignment="Center">
                                         <TextBlock Text="&#xE710;" Style="{StaticResource IconGlyph}" FontSize="18"
                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                                     </Border>
@@ -428,7 +434,7 @@
             <StackPanel x:Name="RightEmptyPanel" Grid.Row="1" Grid.RowSpan="2" VerticalAlignment="Center" HorizontalAlignment="Center"
                         Margin="24" Visibility="Collapsed" MaxWidth="460">
                 <Border x:Name="RightEmptyBadge" Width="64" Height="64" CornerRadius="16" HorizontalAlignment="Center"
-                        Background="{DynamicResource SubtleFillColorSecondaryBrush}">
+                        Background="{DynamicResource ChipBackgroundBrush}">
                     <TextBlock x:Name="RightEmptyGlyph" Text="&#xE945;" Style="{StaticResource IconGlyph}" FontSize="28"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                 </Border>

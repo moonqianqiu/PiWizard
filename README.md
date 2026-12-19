@@ -24,7 +24,7 @@ PiWizard 是一个基于 **WPF + .NET 10**（内置 Fluent 主题）的 Windows 
 - **高级 JSON 抽屉**：`compat`、`thinkingLevelMap`、`inputLimits`、`promptCache`、`samplingParams`、`samplingParamsByThinkingLevel`、`headers` 等嵌套对象用原始 JSON 编辑兜底，留空 = 不写入。
 - **认证方式分开配置**：Provider 弹窗里用三选一区分——API Key（可勾选 `authHeader` 作为 `Authorization: Bearer` 发送）/ OAuth 登录（`oauth: "radius"`，凭证由 pi 的 `/login radius` 存到 `auth.json`）/ 不写入（跟随 pi 登录或环境变量）。
 - **API Key**：支持 pi 的三种写法——明文 / `$ENV_NAME` 环境变量引用 / `!command`。界面默认打码（可点 👁 显示），`$ENV` 与 `!command` 原样保存；**`!command` 永不自动执行**（探测上游时遇到会跳过并提示）。明文 key 会直接保存在 `models.json` 中，界面会给出提醒。
-- **外观**：Fluent 2 风格界面（左侧导航 + 卡片式布局 + 自绘标题栏 + 多尺寸应用图标），主色跟随 Windows 系统强调色；跟随系统 / 浅色 / 深色可切换，深色模式采用柔和的中性暖灰调色板（背景 `#262524` / 卡片 `#31302E` / 控件 `#393735`），避免纯黑刺眼。设置入口位于左上角品牌行右侧。
+- **外观**：Fluent 2 风格界面（左侧导航 + 卡片式布局 + 自绘标题栏 + 多尺寸应用图标），主色跟随 Windows 系统强调色；跟随系统 / 浅色 / 深色可切换。浅色采用暖白纸感（侧栏 `#EFEEEA` / 画布 `#F5F4F1` / 卡片 `#FDFCFA`），深色采用柔和暖炭灰（侧栏 `#232221` / 画布 `#272625` / 卡片 `#31302E` / 控件 `#393735`）；卡片描边、选中/悬停/按压态、成功/警告/错误状态色与内置徽章均有独立语义色，内置徽章使用半透明强调色打底以保证浅/深色下的对比度。设置入口位于左上角品牌行右侧。
 - **统一 Fluent 提示弹窗**：所有信息 / 警告 / 错误 / 确认提示都使用自绘 Fluent 弹窗（彩色圆形图标、长文本可滚动、右键复制全部、Enter/Esc 快捷键，默认焦点防误删），浅色/深色自适应；只有选择配置目录仍用系统文件夹选择器。
 - **网络**：自带代理设置（留空 = 跟随系统），仅用于上游探测和 models.dev 拉取；**不读取 pi 的 `settings.json`**。
 
