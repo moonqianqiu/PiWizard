@@ -224,11 +224,31 @@ public partial class MainWindow : Window
             RightEmptyPanel.Visibility = Visibility.Visible;
 
             var hasAny = _providerRows.Count > 0;
-            RightEmptyTitle.Text = hasAny ? "未选择 Provider" : "还没有 Provider";
-            RightEmptyHint.Text = hasAny
-                ? "在左侧选择一个 Provider 查看或编辑"
-                : "点击下方按钮新建一个，或先点左上角选择 pi 配置目录";
-            RightEmptyNewButton.Visibility = hasAny ? Visibility.Collapsed : Visibility.Visible;
+            if (!hasAny)
+            {
+                // 欢迎引导：不重复放“新建 Provider”按钮，统一指向左下角主按钮
+                RightEmptyGlyph.Text = "\uE945";
+                RightEmptyBadge.SetResourceReference(Border.BackgroundProperty, "AccentFillColorDefaultBrush");
+                RightEmptyGlyph.SetResourceReference(TextBlock.ForegroundProperty, "TextOnAccentFillColorPrimaryBrush");
+                RightEmptyTitle.Text = "欢迎使用 PiWizard";
+                RightEmptyHint.Text = "还没有 Provider，点击左下角「新建 Provider」开始配置\n支持从上游批量获取模型、智能填充参数与自动快照回滚";
+            }
+            else if (_providerView.IsEmpty)
+            {
+                RightEmptyGlyph.Text = "\uE721";
+                RightEmptyBadge.SetResourceReference(Border.BackgroundProperty, "SubtleFillColorSecondaryBrush");
+                RightEmptyGlyph.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
+                RightEmptyTitle.Text = "没有匹配的 Provider";
+                RightEmptyHint.Text = "换个关键词，或清空左侧搜索框";
+            }
+            else
+            {
+                RightEmptyGlyph.Text = "\uE8B7";
+                RightEmptyBadge.SetResourceReference(Border.BackgroundProperty, "SubtleFillColorSecondaryBrush");
+                RightEmptyGlyph.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
+                RightEmptyTitle.Text = "未选择 Provider";
+                RightEmptyHint.Text = "在左侧选择一个 Provider 查看或编辑";
+            }
 
             UpdateEmptyStates();
             UpdateChrome();
