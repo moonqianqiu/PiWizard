@@ -38,8 +38,10 @@ jobs:
       - name: Resolve and verify version
         id: meta
         shell: pwsh
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
-          $tag = '${{ inputs.tag || github.ref_name }}'.Trim()
+          $tag = $env:RELEASE_TAG.Trim()
           if ($tag -notmatch '^v(\d+\.\d+\.\d+)$') {
             throw "Tag '$tag' must match vX.Y.Z"
           }
@@ -87,8 +89,10 @@ jobs:
       - name: Package release assets
         id: package
         shell: pwsh
+        env:
+          META_TAG: ${{ steps.meta.outputs.tag }}
         run: |
-          $tag = '${{ steps.meta.outputs.tag }}'
+          $tag = $env:META_TAG
           $frameworkZip = "PiWizard-$tag-win-x64-framework-dependent.zip"
           $selfContainedZip = "PiWizard-$tag-win-x64-self-contained.zip"
 
@@ -108,9 +112,12 @@ jobs:
       - name: Build release notes from CHANGELOG
         id: notes
         shell: pwsh
+        env:
+          META_VERSION: ${{ steps.meta.outputs.version }}
+          META_TAG: ${{ steps.meta.outputs.tag }}
         run: |
-          $version = '${{ steps.meta.outputs.version }}'
-          $tag = '${{ steps.meta.outputs.tag }}'
+          $version = $env:META_VERSION
+          $tag = $env:META_TAG
 
           # 允许对历史标签手动补发 Release：旧标签里没有 CHANGELOG.md 时从 main 取
           if (-not (Test-Path -LiteralPath 'CHANGELOG.md')) {
@@ -169,12 +176,15 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          META_TAG: ${{ steps.meta.outputs.tag }}
+          FRAMEWORK_ZIP: ${{ steps.package.outputs.framework_zip }}
+          SELF_CONTAINED_ZIP: ${{ steps.package.outputs.self_contained_zip }}
         run: |
-          $tag = '${{ steps.meta.outputs.tag }}'
+          $tag = $env:META_TAG
           $title = "PiWizard $tag"
           $assets = @(
-            '${{ steps.package.outputs.framework_zip }}',
-            '${{ steps.package.outputs.self_contained_zip }}',
+            $env:FRAMEWORK_ZIP,
+            $env:SELF_CONTAINED_ZIP,
             'SHA256SUMS.txt'
           )
 
