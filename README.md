@@ -1,8 +1,25 @@
 # PiWizard
 
+[![CI](https://github.com/moonqianqiu/PiWizard/actions/workflows/ci.yml/badge.svg)](https://github.com/moonqianqiu/PiWizard/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/moonqianqiu/PiWizard?style=flat-square)](https://github.com/moonqianqiu/PiWizard/releases)
+[![License: MPL-2.0](https://img.shields.io/badge/License-MPL--2.0-blue.svg?style=flat-square)](LICENSE)
+[![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?style=flat-square)](https://dotnet.microsoft.com/download/dotnet/10.0)
+[![Windows](https://img.shields.io/badge/Windows-10%2F11-0078D6?style=flat-square)](#-下载)
+
 > PI 模型配置管家 —— 用 GUI 改配置，别再手搓 `models.json` 了。
 
 PiWizard 是一个基于 **WPF + .NET 10**（内置 Fluent 主题）的 Windows 桌面小工具，专门用来可视化编辑 [Pi Coding Agent](https://pi.dev) 的模型配置文件 `models.json`。绿色便携，不写注册表、不碰 AppData，删掉程序目录即干净。
+
+## 📥 下载
+
+前往 [GitHub Releases](https://github.com/moonqianqiu/PiWizard/releases) 下载最新版本，每个版本提供两种包：
+
+| 压缩包 | 说明 |
+|---|---|
+| `PiWizard-vX.Y.Z-win-x64-framework-dependent.zip` | 框架依赖版，需要已安装 [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0)，体积更小 |
+| `PiWizard-vX.Y.Z-win-x64-self-contained.zip` | 自包含单文件版，无需安装 .NET 运行时，开箱即用 |
+
+解压后直接运行 `PiWizard.exe`。设置、缓存与快照都保存在 exe 同目录，删除整个目录即可清理干净。所有版本变更见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## ✨ 功能
 
@@ -49,6 +66,13 @@ dotnet publish src/PiWizard/PiWizard.csproj -c Release -o publish
 dotnet publish src/PiWizard/PiWizard.csproj -c Release -r win-x64 --self-contained true -o publish
 ```
 
+## 📦 发版（维护者）
+
+1. 更新 [CHANGELOG.md](CHANGELOG.md) 与 `src/PiWizard/PiWizard.csproj` 的 `<Version>`（两者版本号需一致）。
+2. 提交并推送 `main`。
+3. 打标签并推送：`git tag vX.Y.Z && git push origin vX.Y.Z`。
+4. GitHub Actions 的 [Release 工作流](.github/workflows/release.yml) 会自动运行测试、构建两个发布包、生成 `SHA256SUMS.txt`，并从 `CHANGELOG.md` 提取对应版本内容创建 GitHub Release；CI 工作流负责 `main` 与 PR 的构建测试。
+
 ## 📁 数据与目录
 
 所有运行时数据都在**程序所在目录**（exe 同级）：
@@ -65,6 +89,15 @@ dotnet publish src/PiWizard/PiWizard.csproj -c Release -r win-x64 --self-contain
 
 ```
 PiWizard/
+├─ .github/
+│  ├─ workflows/
+│  │  ├─ ci.yml                   # main / PR 构建与测试
+│  │  └─ release.yml              # tag 触发：打包并发布 Release
+│  ├─ ISSUE_TEMPLATE/             # Issue 模板
+│  └─ pull_request_template.md    # PR 模板
+├─ CHANGELOG.md                   # 版本变更记录（Release 说明来源）
+├─ CONTRIBUTING.md                # 贡献与发版流程
+├─ SECURITY.md                    # 安全说明
 ├─ Directory.Build.props          # UseArtifactsOutput → artifacts/
 ├─ LICENSE                        # MPL-2.0
 ├─ src/PiWizard/
@@ -79,6 +112,12 @@ PiWizard/
 │  └─ Core/                       # 文档、校验、上游探测、models.dev 匹配、快照、便携设置
 └─ tests/PiWizard.Tests/          # xUnit 单元测试
 ```
+
+## 🤝 参与贡献
+
+- 反馈 Bug 或建议新功能请先查看 [Issues](https://github.com/moonqianqiu/PiWizard/issues)，并注意不要粘贴真实 API Key。
+- 提交代码前请阅读 [CONTRIBUTING.md](CONTRIBUTING.md)；安全问题请按 [SECURITY.md](SECURITY.md) 私下报告。
+- 详细版本记录见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 📄 License
 

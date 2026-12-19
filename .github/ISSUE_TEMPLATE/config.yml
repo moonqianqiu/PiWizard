@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Pi Coding Agent 文档
+    url: https://pi.dev/docs
+    about: 查看 pi 的 models.json、Provider 与 OAuth 配置说明
+  - name: 查看最新版本与下载
+    url: https://github.com/moonqianqiu/PiWizard/releases
+    about: 获取最新安装包、历史版本与更新日志

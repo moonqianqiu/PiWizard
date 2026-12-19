@@ -1,0 +1,185 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '要发布的历史标签（例如 v0.3.1）'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build & Publish Release
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
+          fetch-depth: 0
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Resolve and verify version
+        id: meta
+        shell: pwsh
+        run: |
+          $tag = '${{ inputs.tag || github.ref_name }}'.Trim()
+          if ($tag -notmatch '^v(\d+\.\d+\.\d+)$') {
+            throw "Tag '$tag' must match vX.Y.Z"
+          }
+          $version = $Matches[1]
+
+          [xml]$csproj = Get-Content -LiteralPath 'src/PiWizard/PiWizard.csproj'
+          $projVersion = @($csproj.Project.PropertyGroup.Version)[0]
+          if ($projVersion -ne $version) {
+            throw "Tag '$tag' does not match csproj <Version> ($projVersion)"
+          }
+
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "version=$version" >> $env:GITHUB_OUTPUT
+          Write-Host "Releasing $tag (version $version)"
+
+      - name: Restore
+        run: dotnet restore tests/PiWizard.Tests/PiWizard.Tests.csproj
+
+      - name: Test
+        run: dotnet test tests/PiWizard.Tests/PiWizard.Tests.csproj -c Release --logger "console;verbosity=normal"
+
+      - name: Publish framework-dependent build
+        shell: pwsh
+        run: |
+          dotnet publish src/PiWizard/PiWizard.csproj -c Release -p:DebugType=None -p:DebugSymbols=false -o staging/framework
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Publish self-contained single-file build
+        shell: pwsh
+        run: |
+          dotnet publish src/PiWizard/PiWizard.csproj -c Release `
+            -r win-x64 --self-contained true `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=true `
+            -p:DebugType=None -p:DebugSymbols=false `
+            -o staging/selfcontained
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Package release assets
+        id: package
+        shell: pwsh
+        run: |
+          $tag = '${{ steps.meta.outputs.tag }}'
+          $frameworkZip = "PiWizard-$tag-win-x64-framework-dependent.zip"
+          $selfContainedZip = "PiWizard-$tag-win-x64-self-contained.zip"
+
+          Compress-Archive -Path 'staging/framework/*' -DestinationPath $frameworkZip -Force
+          Compress-Archive -Path 'staging/selfcontained/*' -DestinationPath $selfContainedZip -Force
+
+          $files = @($frameworkZip, $selfContainedZip)
+          $lines = foreach ($f in $files) {
+            $hash = (Get-FileHash -LiteralPath $f -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $(Split-Path -Leaf $f)"
+          }
+          $lines | Set-Content -LiteralPath 'SHA256SUMS.txt' -Encoding ascii
+
+          "framework_zip=$frameworkZip" >> $env:GITHUB_OUTPUT
+          "self_contained_zip=$selfContainedZip" >> $env:GITHUB_OUTPUT
+
+      - name: Build release notes from CHANGELOG
+        id: notes
+        shell: pwsh
+        run: |
+          $version = '${{ steps.meta.outputs.version }}'
+          $tag = '${{ steps.meta.outputs.tag }}'
+
+          # 允许对历史标签手动补发 Release：旧标签里没有 CHANGELOG.md 时从 main 取
+          if (-not (Test-Path -LiteralPath 'CHANGELOG.md')) {
+            git fetch --depth=1 origin main
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            git show FETCH_HEAD:CHANGELOG.md | Set-Content -LiteralPath 'CHANGELOG.md' -Encoding utf8
+          }
+
+          $lines = Get-Content -LiteralPath 'CHANGELOG.md' -Encoding utf8
+          $headingRegex = '^## \[([^\]]+)\](?:\s*-\s*(\d{4}-\d{2}-\d{2}))?'
+          $headings = for ($i = 0; $i -lt $lines.Count; $i++) {
+            if ($lines[$i] -match $headingRegex) {
+              [pscustomobject]@{ Index = $i; Version = $Matches[1] }
+            }
+          }
+
+          $current = $headings | Where-Object { $_.Version -eq $version } | Select-Object -First 1
+          if ($null -eq $current) {
+            throw "No CHANGELOG.md section found for version $version"
+          }
+
+          $start = $current.Index + 1
+          $end = $lines.Count
+          $next = $headings | Where-Object { $_.Index -gt $current.Index } | Select-Object -First 1
+          if ($null -ne $next) { $end = $next.Index }
+          else {
+            for ($i = $start; $i -lt $lines.Count; $i++) {
+              if ($lines[$i] -match '^\[[^\]]+\]:\s') { $end = $i; break }
+            }
+          }
+
+          $body = ($lines[$start..($end - 1)] -join "`n").Trim()
+          if ([string]::IsNullOrWhiteSpace($body)) {
+            throw "CHANGELOG.md section for $version is empty"
+          }
+
+          # CHANGELOG 按从新到旧排列，当前版本下方最近的一个正式版本就是上一个发布版本
+          $older = $headings | Where-Object {
+            $_.Index -gt $current.Index -and $_.Version -match '^\d+\.\d+\.\d+$'
+          } | Select-Object -First 1
+
+          $repo = $env:GITHUB_REPOSITORY
+          if ($null -ne $older) {
+            $compareUrl = "https://github.com/$repo/compare/v$($older.Version)...$tag"
+            $notes = "$body`n`n**Full Changelog**: [$tag...v$($older.Version)]($compareUrl)"
+          }
+          else {
+            $notes = "$body`n`n**Full Changelog**: https://github.com/$repo/commits/$tag"
+          }
+
+          $notes | Set-Content -LiteralPath 'release-notes.md' -Encoding utf8
+          Write-Host "----- release-notes.md -----"
+          Get-Content -LiteralPath 'release-notes.md' -Encoding utf8
+
+      - name: Create or update GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = '${{ steps.meta.outputs.tag }}'
+          $title = "PiWizard $tag"
+          $assets = @(
+            '${{ steps.package.outputs.framework_zip }}',
+            '${{ steps.package.outputs.self_contained_zip }}',
+            'SHA256SUMS.txt'
+          )
+
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release edit $tag --title $title --notes-file release-notes.md
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            gh release upload $tag @assets --clobber
+          }
+          else {
+            gh release create $tag @assets --title $title --notes-file release-notes.md --verify-tag
+          }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
