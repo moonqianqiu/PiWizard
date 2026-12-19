@@ -80,6 +80,38 @@ public class ModelMetaApplierTests
     }
 
     [Fact]
+    public void Apply_fills_null_reasoning_and_empty_or_null_input_consistently_with_plan()
+    {
+        var nullReasoning = (JsonObject)JsonNode.Parse("""{"id":"m1","reasoning":null,"input":[]}""")!;
+        var meta = new ModelMetadata { Reasoning = true, Input = new[] { "text", "image" } };
+
+        var plan = ModelMetaApplier.Plan(nullReasoning, meta, forceOverwrite: false);
+        Assert.Equal("填充", plan.Single(p => p.Field == "reasoning").Action);
+        Assert.Equal("填充", plan.Single(p => p.Field == "input").Action);
+
+        ModelMetaApplier.Apply(nullReasoning, meta, forceOverwrite: false);
+
+        Assert.True(J.Bool(nullReasoning, "reasoning"));
+        Assert.Equal(new[] { "text", "image" }, ((JsonArray)nullReasoning["input"]!).Select(n => (string)n!).ToArray());
+
+        var nullInput = (JsonObject)JsonNode.Parse("""{"id":"m2","input":null}""")!;
+        ModelMetaApplier.Apply(nullInput, meta, forceOverwrite: false);
+        Assert.Equal(new[] { "text", "image" }, ((JsonArray)nullInput["input"]!).Select(n => (string)n!).ToArray());
+    }
+
+    [Fact]
+    public void Apply_does_not_overwrite_existing_non_null_reasoning_or_input_without_force()
+    {
+        var model = (JsonObject)JsonNode.Parse("""{"id":"m1","reasoning":false,"input":["text"]}""")!;
+        var meta = new ModelMetadata { Reasoning = true, Input = new[] { "text", "image" } };
+
+        ModelMetaApplier.Apply(model, meta, forceOverwrite: false);
+
+        Assert.False(J.Bool(model, "reasoning"));
+        Assert.Equal(new[] { "text" }, ((JsonArray)model["input"]!).Select(n => (string)n!).ToArray());
+    }
+
+    [Fact]
     public void MergeOver_prefers_this_then_other()
     {
         var upstream = new ModelMetadata { ContextWindow = 1000, Reasoning = true };

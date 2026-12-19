@@ -55,11 +55,9 @@ public static class ModelMetaApplier
 
         // input
         {
-            var cur = J.Array(model, "input") is JsonArray arr
-                ? string.Join("+", arr.OfType<JsonValue>().Select(v => v.TryGetValue<string>(out var s) ? s : null).Where(s => s is not null))
-                : null;
+            var cur = CurrentInput(model);
             var cand = meta.Input is { Length: > 0 } ? string.Join("+", meta.Input) : null;
-            plans.Add(new FieldPlan("input", string.IsNullOrEmpty(cur) ? "—" : cur, cand ?? "—", Decide(!string.IsNullOrEmpty(cur), cand is not null, forceOverwrite)));
+            plans.Add(new FieldPlan("input", cur ?? "—", cand ?? "—", Decide(cur is not null, cand is not null, forceOverwrite)));
         }
 
         // cost（四项作为一个整体）
@@ -80,10 +78,10 @@ public static class ModelMetaApplier
         if (meta.MaxTokens is not null && (forceOverwrite || J.Long(model, "maxTokens") is null))
             model["maxTokens"] = meta.MaxTokens.Value;
 
-        if (meta.Reasoning is not null && (forceOverwrite || !model.ContainsKey("reasoning")))
+        if (meta.Reasoning is not null && (forceOverwrite || J.Bool(model, "reasoning") is null))
             model["reasoning"] = meta.Reasoning.Value;
 
-        if (meta.Input is { Length: > 0 } && (forceOverwrite || !model.ContainsKey("input")))
+        if (meta.Input is { Length: > 0 } && (forceOverwrite || CurrentInput(model) is null))
         {
             var arr = new JsonArray();
             foreach (var s in meta.Input) arr.Add(s);
@@ -106,6 +104,17 @@ public static class ModelMetaApplier
                 SetCost(cost, "cacheWrite", meta.CostCacheWrite, exists);
             }
         }
+    }
+
+    /// <summary>读取当前 input 数组中的有效模态；不存在、为空数组或没有有效项时返回 null（与 Plan 的"空白字段"判定保持一致）。</summary>
+    private static string? CurrentInput(JsonObject model)
+    {
+        if (J.Array(model, "input") is not JsonArray arr) return null;
+        var parts = arr.OfType<JsonValue>()
+            .Select(v => v.TryGetValue<string>(out var s) ? s : null)
+            .Where(s => !string.IsNullOrEmpty(s))
+            .ToList();
+        return parts.Count == 0 ? null : string.Join("+", parts);
     }
 
     private static void SetCost(JsonObject cost, string key, decimal? value, bool existed)
