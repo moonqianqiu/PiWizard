@@ -243,36 +243,24 @@ public partial class MainWindow : Window
             var hasAny = _providerRows.Count > 0;
             if (_doc is null)
             {
-                RightEmptyGlyph.Text = "\uE783";
-                RightEmptyBadge.SetResourceReference(Border.BackgroundProperty, "SystemFillColorCriticalBackgroundBrush");
-                RightEmptyGlyph.SetResourceReference(TextBlock.ForegroundProperty, "SystemFillColorCriticalBrush");
-                RightEmptyTitle.Text = "配置加载失败";
-                RightEmptyHint.Text = "无法读取 models.json，请修复文件或重新选择配置目录";
+                ShowRightEmptyState("\uE783", "SystemFillColorCriticalBackgroundBrush", "SystemFillColorCriticalBrush",
+                    "配置加载失败", "无法读取 models.json，请修复文件或重新选择配置目录");
             }
             else if (!hasAny)
             {
                 // 欢迎引导：不重复放“新建 Provider”按钮，统一指向左下角主按钮
-                RightEmptyGlyph.Text = "\uE945";
-                RightEmptyBadge.SetResourceReference(Border.BackgroundProperty, "AccentFillColorDefaultBrush");
-                RightEmptyGlyph.SetResourceReference(TextBlock.ForegroundProperty, "TextOnAccentFillColorPrimaryBrush");
-                RightEmptyTitle.Text = "欢迎使用 PiWizard";
-                RightEmptyHint.Text = "还没有 Provider，点击左下角「新建 Provider」开始配置";
+                ShowRightEmptyState("\uE945", "AccentFillColorDefaultBrush", "TextOnAccentFillColorPrimaryBrush",
+                    "欢迎使用 PiWizard", "还没有 Provider，点击左下角「新建 Provider」开始配置");
             }
             else if (_providerView.IsEmpty)
             {
-                RightEmptyGlyph.Text = "\uE721";
-                RightEmptyBadge.SetResourceReference(Border.BackgroundProperty, "ChipBackgroundBrush");
-                RightEmptyGlyph.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
-                RightEmptyTitle.Text = "没有匹配的 Provider";
-                RightEmptyHint.Text = "换个关键词，或清空左侧搜索框";
+                ShowRightEmptyState("\uE721", "ChipBackgroundBrush", "TextFillColorSecondaryBrush",
+                    "没有匹配的 Provider", "换个关键词，或清空左侧搜索框");
             }
             else
             {
-                RightEmptyGlyph.Text = "\uE8B7";
-                RightEmptyBadge.SetResourceReference(Border.BackgroundProperty, "ChipBackgroundBrush");
-                RightEmptyGlyph.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorSecondaryBrush");
-                RightEmptyTitle.Text = "未选择 Provider";
-                RightEmptyHint.Text = "在左侧选择一个 Provider 查看或编辑";
+                ShowRightEmptyState("\uE8B7", "ChipBackgroundBrush", "TextFillColorSecondaryBrush",
+                    "未选择 Provider", "在左侧选择一个 Provider 查看或编辑");
             }
 
             UpdateEmptyStates();
@@ -319,6 +307,15 @@ public partial class MainWindow : Window
 
         UpdateEmptyStates();
         UpdateChrome();
+    }
+
+    private void ShowRightEmptyState(string glyph, string backgroundKey, string foregroundKey, string title, string hint)
+    {
+        RightEmptyGlyph.Text = glyph;
+        RightEmptyBadge.SetResourceReference(Border.BackgroundProperty, backgroundKey);
+        RightEmptyGlyph.SetResourceReference(TextBlock.ForegroundProperty, foregroundKey);
+        RightEmptyTitle.Text = title;
+        RightEmptyHint.Text = hint;
     }
 
     private void UpdateEmptyStates()
@@ -506,19 +503,17 @@ public partial class MainWindow : Window
         if (dlg.ShowDialog() != true || dlg.ResultProvider is null) return;
 
         var newId = dlg.ProviderId;
+        var updated = dlg.ResultProvider.DeepClone();
         if (newId != pid)
         {
             var rebuilt = new JsonObject();
             foreach (var (k, v) in _doc.Providers)
-            {
-                if (k == pid) rebuilt[newId] = dlg.ResultProvider.DeepClone();
-                else rebuilt[k] = v?.DeepClone();
-            }
+                rebuilt[k == pid ? newId : k] = k == pid ? updated : v?.DeepClone();
             _doc.Root["providers"] = rebuilt;
         }
         else
         {
-            _doc.Providers[newId] = dlg.ResultProvider.DeepClone();
+            _doc.Providers[newId] = updated;
         }
 
         MarkDirty();
@@ -547,9 +542,7 @@ public partial class MainWindow : Window
         var prov = CurrentProvider;
         if (pid is null || prov is null) return;
 
-        var reserved = (prov["models"] as JsonArray)?.OfType<JsonObject>()
-            .Select(m => J.Str(m, "id")).Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s!) ?? Enumerable.Empty<string>();
-
+        var reserved = ModelIds(prov["models"]);
         var dlg = new ModelEditDialog(pid, prov, null, false, reserved) { Owner = this };
         if (dlg.ShowDialog() != true || dlg.ResultModel is null) return;
 
@@ -572,14 +565,10 @@ public partial class MainWindow : Window
         var prov = CurrentProvider;
         if (row is null || pid is null || prov is null || prov["models"] is not JsonArray arr) return;
 
-        var idx = -1;
-        for (var i = 0; i < arr.Count; i++)
-            if (ReferenceEquals(arr[i], row.Node)) { idx = i; break; }
+        var idx = IndexOfModel(arr, row.Node);
         if (idx < 0) return;
 
-        var reserved = arr.OfType<JsonObject>().Where(m => !ReferenceEquals(m, row.Node))
-            .Select(m => J.Str(m, "id")).Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s!);
-
+        var reserved = ModelIds(arr, row.Node);
         var dlg = new ModelEditDialog(pid, prov, row.Node, false, reserved) { Owner = this };
         if (dlg.ShowDialog() != true || dlg.ResultModel is null) return;
 
@@ -602,8 +591,10 @@ public partial class MainWindow : Window
 
         var indices = new List<int>();
         foreach (var row in rows)
-            for (var i = 0; i < arr.Count; i++)
-                if (ReferenceEquals(arr[i], row.Node)) { indices.Add(i); break; }
+        {
+            var i = IndexOfModel(arr, row.Node);
+            if (i >= 0) indices.Add(i);
+        }
 
         foreach (var i in indices.Distinct().OrderByDescending(i => i))
             arr.RemoveAt(i);
@@ -680,10 +671,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        var configured = (live["models"] as JsonArray)?.OfType<JsonObject>()
-            .Select(m => J.Str(m, "id")).Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s!).ToList()
-            ?? new List<string>();
-
+        var configured = ModelIds(live["models"]).ToList();
         var dlg = new UpstreamDialog(pid, result.Models, configured) { Owner = this };
         if (dlg.ShowDialog() != true)
         {
@@ -750,6 +738,23 @@ public partial class MainWindow : Window
         MarkDirty();
         RefreshAll(pid);
         SetStatus($"已为 \"{row.Id}\" 填充元数据（{(dlg.ForceOverwrite ? "强制覆盖" : "只补空白字段")}）");
+    }
+
+    private static IEnumerable<string> ModelIds(JsonNode? models, JsonObject? exclude = null)
+    {
+        if (models is not JsonArray arr) return Enumerable.Empty<string>();
+        return arr.OfType<JsonObject>()
+            .Where(m => !ReferenceEquals(m, exclude))
+            .Select(m => J.Str(m, "id"))
+            .Where(s => !string.IsNullOrWhiteSpace(s))
+            .Select(s => s!);
+    }
+
+    private static int IndexOfModel(JsonArray arr, JsonObject node)
+    {
+        for (var i = 0; i < arr.Count; i++)
+            if (ReferenceEquals(arr[i], node)) return i;
+        return -1;
     }
 
     // ---------- 内置模型覆盖（modelOverrides）弹窗 ----------

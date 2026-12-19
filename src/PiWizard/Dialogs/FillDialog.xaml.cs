@@ -71,52 +71,13 @@ public partial class FillDialog : Window
 
             var result = await UpstreamClient.FetchAsync(api, _providerId, baseUrl, keyRaw, headers, http, ct);
             if (_closed) return;
-            if (result.Success)
-            {
-                var hit = result.Models.FirstOrDefault(m => string.Equals(m.Id, _modelId, StringComparison.Ordinal));
-                if (hit is null)
-                {
-                    UpstreamStatus.Text = "① 上游 API 元数据：未找到该模型";
-                }
-                else if (hit.Meta is null || !hit.Meta.HasAny)
-                {
-                    UpstreamStatus.Text = "① 上游 API 元数据：只有 id / 名称";
-                }
-                else
-                {
-                    _upstreamMeta = hit.Meta;
-                    UpstreamStatus.Text = "① 上游 API 元数据：已获取";
-                    UpstreamDetail.Text = DescribeMeta(hit.Meta);
-                }
-            }
-            else
-            {
-                UpstreamStatus.Text = "① 上游 API 元数据：不可用（" + result.Error + "）";
-            }
+            ApplyUpstreamResult(result);
 
             // ② models.dev（读缓存，7 天有效；需要强制刷新可去「设置」）
             CatalogStatus.Text = "② models.dev：正在读取目录…";
             var cat = await ModelsDevLoader.LoadAsync(AppPaths.ModelsDevCachePath, http, forceRefresh: false, ct);
             if (_closed) return;
-            if (cat.Catalog is null)
-            {
-                CatalogStatus.Text = "② models.dev：" + cat.Message;
-            }
-            else
-            {
-                _candidates = ModelMatcher.Match(cat.Catalog, _modelId).ToList();
-                CandidateList.ItemsSource = _candidates.Select(c => new CandidateItem(c)).ToList();
-                CandidateList.IsEnabled = _candidates.Count > 0;
-                if (_candidates.Count > 0)
-                {
-                    CandidateList.SelectedIndex = 0;
-                    CatalogStatus.Text = $"② models.dev：{cat.Message}；匹配到 {_candidates.Count} 个候选";
-                }
-                else
-                {
-                    CatalogStatus.Text = $"② models.dev：{cat.Message}；没有匹配到候选";
-                }
-            }
+            ApplyCatalog(cat);
 
             _loaded = true;
             RefreshPlan();
@@ -134,6 +95,55 @@ public partial class FillDialog : Window
             ResultMeta = null;
             PlanGrid.ItemsSource = new[] { new FieldPlan("（加载失败）", "—", "—", "无法填充") };
             ApplyButton.IsEnabled = false;
+        }
+    }
+
+    private void ApplyUpstreamResult(UpstreamResult result)
+    {
+        if (!result.Success)
+        {
+            UpstreamStatus.Text = "① 上游 API 元数据：不可用（" + result.Error + "）";
+            return;
+        }
+
+        var hit = result.Models.FirstOrDefault(m => string.Equals(m.Id, _modelId, StringComparison.Ordinal));
+        if (hit is null)
+        {
+            UpstreamStatus.Text = "① 上游 API 元数据：未找到该模型";
+            return;
+        }
+
+        var meta = hit.Meta;
+        if (meta is null || !meta.HasAny)
+        {
+            UpstreamStatus.Text = "① 上游 API 元数据：只有 id / 名称";
+            return;
+        }
+
+        _upstreamMeta = meta;
+        UpstreamStatus.Text = "① 上游 API 元数据：已获取";
+        UpstreamDetail.Text = DescribeMeta(meta);
+    }
+
+    private void ApplyCatalog(CatalogLoadResult cat)
+    {
+        if (cat.Catalog is null)
+        {
+            CatalogStatus.Text = "② models.dev：" + cat.Message;
+            return;
+        }
+
+        _candidates = ModelMatcher.Match(cat.Catalog, _modelId).ToList();
+        CandidateList.ItemsSource = _candidates.Select(c => new CandidateItem(c)).ToList();
+        CandidateList.IsEnabled = _candidates.Count > 0;
+        if (_candidates.Count > 0)
+        {
+            CandidateList.SelectedIndex = 0;
+            CatalogStatus.Text = $"② models.dev：{cat.Message}；匹配到 {_candidates.Count} 个候选";
+        }
+        else
+        {
+            CatalogStatus.Text = $"② models.dev：{cat.Message}；没有匹配到候选";
         }
     }
 
@@ -162,7 +172,7 @@ public partial class FillDialog : Window
         var parts = new List<string>();
         if (meta.ContextWindow is not null) parts.Add($"contextWindow={meta.ContextWindow}");
         if (meta.MaxTokens is not null) parts.Add($"maxTokens={meta.MaxTokens}");
-        if (meta.Reasoning is not null) parts.Add($"reasoning={meta.Reasoning.Value.ToString().ToLowerInvariant()}");
+        if (meta.Reasoning is not null) parts.Add($"reasoning={(meta.Reasoning.Value ? "true" : "false")}");
         if (meta.Input is not null) parts.Add("input=" + string.Join("+", meta.Input));
         if (meta.HasCost) parts.Add($"cost(入/出/读缓存/写缓存)={meta.CostInput ?? 0}/{meta.CostOutput ?? 0}/{meta.CostCacheRead ?? 0}/{meta.CostCacheWrite ?? 0}");
         return string.Join("，", parts);

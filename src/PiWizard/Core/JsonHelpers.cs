@@ -7,18 +7,21 @@ namespace PiWizard.Core;
 /// <summary>JSON 小工具：安全取字符串/数值（兼容 JsonNode 由不同 CLR 数值类型创建的情况）。</summary>
 public static class J
 {
+    private static JsonNode? Get(JsonObject? o, string key) =>
+        o is not null && o.TryGetPropertyValue(key, out var node) ? node : null;
+
     public static string? Str(JsonObject? o, string key) =>
-        o is not null && o.TryGetPropertyValue(key, out var node) && node is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
+        Get(o, key) is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
 
-    public static long? Long(JsonObject? o, string key) =>
-        o is not null && o.TryGetPropertyValue(key, out var node) ? ToLong(node) : null;
+    public static long? Long(JsonObject? o, string key) => ToLong(Get(o, key));
 
-    public static decimal? Decimal(JsonObject? o, string key) =>
-        o is not null && o.TryGetPropertyValue(key, out var node) ? ToDecimal(node) : null;
+    public static decimal? Decimal(JsonObject? o, string key) => ToDecimal(Get(o, key));
 
-    public static bool? Bool(JsonObject? o, string key)
+    public static bool? Bool(JsonObject? o, string key) => ToBool(Get(o, key));
+
+    internal static bool? ToBool(JsonNode? node)
     {
-        if (o is null || !o.TryGetPropertyValue(key, out var node) || node is not JsonValue v) return null;
+        if (node is not JsonValue v) return null;
         if (v.TryGetValue<bool>(out var b)) return b;
         if (v.TryGetValue<JsonElement>(out var el) && (el.ValueKind == JsonValueKind.True || el.ValueKind == JsonValueKind.False))
             return el.GetBoolean();
@@ -27,11 +30,9 @@ public static class J
 
     public static bool Has(JsonObject? o, string key) => o is not null && o.ContainsKey(key);
 
-    public static JsonArray? Array(JsonObject? o, string key) =>
-        o is not null && o.TryGetPropertyValue(key, out var node) ? node as JsonArray : null;
+    public static JsonArray? Array(JsonObject? o, string key) => Get(o, key) as JsonArray;
 
-    public static JsonObject? Object(JsonObject? o, string key) =>
-        o is not null && o.TryGetPropertyValue(key, out var node) ? node as JsonObject : null;
+    public static JsonObject? Object(JsonObject? o, string key) => Get(o, key) as JsonObject;
 
     /// <summary>安全转 long：超出范围或非有限数值返回 null，不抛溢出异常。</summary>
     public static long? ToLong(JsonNode? node)

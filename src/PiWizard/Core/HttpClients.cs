@@ -23,18 +23,16 @@ public static class HttpClients
     /// <summary>PiWizard 自己的代理设置：留空 = 跟随系统；填了走指定 HTTP 代理（本地地址默认绕过）。</summary>
     public static HttpClient Create(string? proxyUrl)
     {
-        HttpClientHandler handler;
-        if (!string.IsNullOrWhiteSpace(proxyUrl))
+        if (string.IsNullOrWhiteSpace(proxyUrl))
+            return new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+
+        var text = proxyUrl.Trim();
+        if (!TryValidateProxy(text, out var error)) throw new ArgumentException(error);
+        var handler = new HttpClientHandler
         {
-            var text = proxyUrl.Trim();
-            if (!TryValidateProxy(text, out var error)) throw new ArgumentException(error);
-            var proxy = new WebProxy(text) { BypassProxyOnLocal = true };
-            handler = new HttpClientHandler { Proxy = proxy, UseProxy = true };
-        }
-        else
-        {
-            handler = new HttpClientHandler();
-        }
+            Proxy = new WebProxy(text) { BypassProxyOnLocal = true },
+            UseProxy = true,
+        };
         return new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(30) };
     }
 }

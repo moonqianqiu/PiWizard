@@ -130,19 +130,9 @@ public sealed class ModelsDocument
     public void RenameProvider(string oldId, string newId)
     {
         if (oldId == newId) return;
-        var oldProviders = Providers;
         var rebuilt = new JsonObject();
-        foreach (var (key, value) in oldProviders)
-        {
-            if (key == oldId)
-            {
-                rebuilt[newId] = value?.DeepClone();
-            }
-            else
-            {
-                rebuilt[key] = value?.DeepClone();
-            }
-        }
+        foreach (var (key, value) in Providers)
+            rebuilt[key == oldId ? newId : key] = value?.DeepClone();
         Root["providers"] = rebuilt;
     }
 

@@ -122,13 +122,20 @@ public partial class ModelEditDialog : Window
         };
         if (!DialogHelpers.ApplyCost(_working, _orig, costBoxes, out err)) return Fail(err!);
 
-        if (!DialogHelpers.ApplyJson(_working, "thinkingLevelMap", AdvThinkingLevelMap.Text, _orig, "thinkingLevelMap", out err)) return Fail(err!);
-        if (!DialogHelpers.ApplyJson(_working, "inputLimits", AdvInputLimits.Text, _orig, "inputLimits", out err)) return Fail(err!);
-        if (!DialogHelpers.ApplyJson(_working, "promptCache", AdvPromptCache.Text, _orig, "promptCache", out err)) return Fail(err!);
-        if (!DialogHelpers.ApplyJson(_working, "samplingParams", AdvSamplingParams.Text, _orig, "samplingParams", out err)) return Fail(err!);
-        if (!DialogHelpers.ApplyJson(_working, "samplingParamsByThinkingLevel", AdvSamplingParamsByThinkingLevel.Text, _orig, "samplingParamsByThinkingLevel", out err)) return Fail(err!);
-        if (!DialogHelpers.ApplyJson(_working, "headers", AdvHeaders.Text, _orig, "headers", out err)) return Fail(err!);
-        if (!DialogHelpers.ApplyJson(_working, "compat", AdvCompat.Text, _orig, "compat", out err)) return Fail(err!);
+        var advancedFields = new (string Key, string Text)[]
+        {
+            ("thinkingLevelMap", AdvThinkingLevelMap.Text),
+            ("inputLimits", AdvInputLimits.Text),
+            ("promptCache", AdvPromptCache.Text),
+            ("samplingParams", AdvSamplingParams.Text),
+            ("samplingParamsByThinkingLevel", AdvSamplingParamsByThinkingLevel.Text),
+            ("headers", AdvHeaders.Text),
+            ("compat", AdvCompat.Text),
+        };
+        foreach (var (key, text) in advancedFields)
+        {
+            if (!DialogHelpers.ApplyJson(_working, key, text, _orig, key, out var jsonErr)) return Fail(jsonErr!);
+        }
 
         _id = id;
         return true;

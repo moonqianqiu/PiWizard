@@ -19,6 +19,8 @@ public sealed record UpstreamResult(bool Success, string? Error, IReadOnlyList<U
 /// </summary>
 public static class UpstreamClient
 {
+    private const int MaxPages = 20;
+
     private static readonly Dictionary<string, string> OpenAiCompatDefaults = new(StringComparer.OrdinalIgnoreCase)
     {
         ["openai"] = "https://api.openai.com/v1",
@@ -55,10 +57,8 @@ public static class UpstreamClient
             return UpstreamResult.Fail("缺少 baseUrl，无法探测上游");
 
         var secret = SecretResolver.Resolve(apiKeyRaw);
-        if (secret.Kind == SecretKind.Command)
-            return UpstreamResult.Fail(secret.Problem!);
-        if (secret.Kind == SecretKind.EnvRef && secret.Problem is not null)
-            return UpstreamResult.Fail(secret.Problem!);
+        if (secret.Problem is not null)
+            return UpstreamResult.Fail(secret.Problem);
 
         try
         {
@@ -94,12 +94,10 @@ public static class UpstreamClient
             req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
         ApplyCustomHeaders(req, customHeaders);
 
-        using var resp = await http.SendAsync(req, ct);
-        var body = await resp.Content.ReadAsStringAsync(ct);
-        if (!resp.IsSuccessStatusCode)
-            return UpstreamResult.Fail($"上游返回 HTTP {(int)resp.StatusCode}：{Snippet(body)}");
+        var (body, error) = await ReadBodyAsync(req, http, ct);
+        if (error is not null) return UpstreamResult.Fail(error);
 
-        var root = TryParse(body);
+        var root = TryParse(body!);
         var arr = root is JsonObject ro ? (ro["data"] as JsonArray ?? ro["models"] as JsonArray) : root as JsonArray;
         if (arr is null)
             return UpstreamResult.Fail("上游响应格式无法识别（找不到 data/models 数组）");
@@ -110,9 +108,8 @@ public static class UpstreamClient
             if (item is not JsonObject o) continue;
             var id = J.Str(o, "id") ?? J.Str(o, "name");
             if (string.IsNullOrWhiteSpace(id)) continue;
-            var name = J.Str(o, "name");
             var meta = ExtractOpenAiMeta(o);
-            list.Add(new UpstreamModel(id!, string.IsNullOrWhiteSpace(name) || name == id ? null : name, meta is { HasAny: true } ? meta : null));
+            list.Add(new UpstreamModel(id!, DisplayNameOrNull(id!, J.Str(o, "name")), meta is { HasAny: true } ? meta : null));
         }
         return new UpstreamResult(true, null, list);
     }
@@ -128,44 +125,26 @@ public static class UpstreamClient
         var maxTok = FirstLong(o, "max_completion_tokens", "max_output_tokens", "maxCompletionTokens", "output_token_limit", "outputTokenLimit");
         if (maxTok is null && top is not null) maxTok = FirstLong(top, "max_completion_tokens", "max_output_tokens");
 
-        bool? reasoning = null;
-        if (o["reasoning"] is JsonValue rv && rv.TryGetValue<bool>(out var rb))
+        var reasoning = J.ToBool(o["reasoning"]);
+        if (reasoning is null && o["capabilities"] is JsonObject cap)
+            reasoning = J.ToBool(cap["reasoning"]);
+        if (reasoning is null && o["supported_parameters"] is JsonArray sp &&
+            sp.OfType<JsonValue>().Any(v => v.TryGetValue<string>(out var ps) &&
+                ps is "reasoning" or "reasoning_effort" or "include_reasoning" or "thinking"))
         {
-            reasoning = rb;
-        }
-        else if (o["capabilities"] is JsonObject cap && cap["reasoning"] is JsonValue crv && crv.TryGetValue<bool>(out var crb))
-        {
-            reasoning = crb;
-        }
-        else if (o["supported_parameters"] is JsonArray sp)
-        {
-            foreach (var p in sp)
-            {
-                if (p is JsonValue pv && pv.TryGetValue<string>(out var ps) &&
-                    ps is "reasoning" or "reasoning_effort" or "include_reasoning" or "thinking")
-                {
-                    reasoning = true;
-                    break;
-                }
-            }
+            reasoning = true;
         }
 
-        string[]? input = null;
-        if (o["architecture"] is JsonObject arch && arch["input_modalities"] is JsonArray am)
-            input = FilterModalities(am);
-        else if (o["modalities"] is JsonObject mod && mod["input"] is JsonArray mi)
-            input = FilterModalities(mi);
-        else if (o["input_modalities"] is JsonArray im)
-            input = FilterModalities(im);
+        var modalities = (o["architecture"] as JsonObject)?["input_modalities"] as JsonArray
+                         ?? (o["modalities"] as JsonObject)?["input"] as JsonArray
+                         ?? o["input_modalities"] as JsonArray;
+        var input = ModelMetadata.ParseInputModalities(modalities);
 
-        decimal? ci = null, co = null, cr = null, cw = null;
-        if (o["pricing"] is JsonObject pr)
-        {
-            ci = ToPerMillion(Num(pr["prompt"]) ?? Num(pr["input"]));
-            co = ToPerMillion(Num(pr["completion"]) ?? Num(pr["output"]));
-            cr = ToPerMillion(Num(pr["input_cache_read"]) ?? Num(pr["cache_read"]));
-            cw = ToPerMillion(Num(pr["input_cache_write"]) ?? Num(pr["cache_write"]));
-        }
+        var pr = o["pricing"] as JsonObject;
+        var ci = ToPerMillion(Price(pr, "prompt", "input"));
+        var co = ToPerMillion(Price(pr, "completion", "output"));
+        var cr = ToPerMillion(Price(pr, "input_cache_read", "cache_read"));
+        var cw = ToPerMillion(Price(pr, "input_cache_write", "cache_write"));
 
         return new ModelMetadata
         {
@@ -180,17 +159,6 @@ public static class UpstreamClient
         };
     }
 
-    private static string[]? FilterModalities(JsonArray arr)
-    {
-        var vals = arr.OfType<JsonValue>()
-            .Select(v => v.TryGetValue<string>(out var s) ? s : null)
-            .Where(s => s is "text" or "image")
-            .Select(s => s!)
-            .Distinct()
-            .ToArray();
-        return vals.Length > 0 ? vals : null;
-    }
-
     // ---------- Anthropic ----------
 
     private static async Task<UpstreamResult> FetchAnthropicAsync(string baseUrl, string? key, JsonObject? customHeaders, HttpClient http, CancellationToken ct)
@@ -200,7 +168,7 @@ public static class UpstreamClient
 
         var list = new List<UpstreamModel>();
         string? afterId = null;
-        for (var page = 0; page < 20; page++)
+        for (var page = 0; page < MaxPages; page++)
         {
             var url = modelsUrl + "?limit=1000" + (afterId is not null ? "&after_id=" + Uri.EscapeDataString(afterId) : "");
             using var req = new HttpRequestMessage(HttpMethod.Get, url);
@@ -209,12 +177,10 @@ public static class UpstreamClient
             req.Headers.TryAddWithoutValidation("anthropic-version", "2023-06-01");
             ApplyCustomHeaders(req, customHeaders);
 
-            using var resp = await http.SendAsync(req, ct);
-            var body = await resp.Content.ReadAsStringAsync(ct);
-            if (!resp.IsSuccessStatusCode)
-                return UpstreamResult.Fail($"上游返回 HTTP {(int)resp.StatusCode}：{Snippet(body)}");
+            var (body, error) = await ReadBodyAsync(req, http, ct);
+            if (error is not null) return UpstreamResult.Fail(error);
 
-            if (TryParse(body) is not JsonObject ro || ro["data"] is not JsonArray data)
+            if (TryParse(body!) is not JsonObject ro || ro["data"] is not JsonArray data)
                 return UpstreamResult.Fail("Anthropic 响应格式无法识别（找不到 data 数组）");
 
             foreach (var item in data)
@@ -222,8 +188,7 @@ public static class UpstreamClient
                 if (item is not JsonObject o) continue;
                 var id = J.Str(o, "id");
                 if (string.IsNullOrWhiteSpace(id)) continue;
-                var display = J.Str(o, "display_name");
-                list.Add(new UpstreamModel(id!, string.IsNullOrWhiteSpace(display) || display == id ? null : display, null));
+                list.Add(new UpstreamModel(id!, DisplayNameOrNull(id!, J.Str(o, "display_name")), null));
             }
 
             var hasMore = ro["has_more"] is JsonValue hv && hv.TryGetValue<bool>(out var hb) && hb;
@@ -246,7 +211,7 @@ public static class UpstreamClient
 
         var list = new List<UpstreamModel>();
         string? pageToken = null;
-        for (var page = 0; page < 20; page++)
+        for (var page = 0; page < MaxPages; page++)
         {
             var url = modelsUrl + "?pageSize=1000" + (pageToken is not null ? "&pageToken=" + Uri.EscapeDataString(pageToken) : "");
             using var req = new HttpRequestMessage(HttpMethod.Get, url);
@@ -254,12 +219,10 @@ public static class UpstreamClient
                 req.Headers.TryAddWithoutValidation("x-goog-api-key", key);
             ApplyCustomHeaders(req, customHeaders);
 
-            using var resp = await http.SendAsync(req, ct);
-            var body = await resp.Content.ReadAsStringAsync(ct);
-            if (!resp.IsSuccessStatusCode)
-                return UpstreamResult.Fail($"上游返回 HTTP {(int)resp.StatusCode}：{Snippet(body)}");
+            var (body, error) = await ReadBodyAsync(req, http, ct);
+            if (error is not null) return UpstreamResult.Fail(error);
 
-            if (TryParse(body) is not JsonObject ro || ro["models"] is not JsonArray models)
+            if (TryParse(body!) is not JsonObject ro || ro["models"] is not JsonArray models)
                 return UpstreamResult.Fail("Gemini 响应格式无法识别（找不到 models 数组）");
 
             foreach (var item in models)
@@ -277,13 +240,12 @@ public static class UpstreamClient
                     if (!supportsChat) continue;
                 }
 
-                var display = J.Str(m, "displayName");
                 var ctx = FirstLong(m, "inputTokenLimit");
                 var maxTok = FirstLong(m, "outputTokenLimit");
                 var meta = ctx is not null || maxTok is not null
                     ? new ModelMetadata { ContextWindow = ctx, MaxTokens = maxTok }
                     : null;
-                list.Add(new UpstreamModel(id, string.IsNullOrWhiteSpace(display) || display == id ? null : display, meta));
+                list.Add(new UpstreamModel(id, DisplayNameOrNull(id, J.Str(m, "displayName")), meta));
             }
 
             pageToken = J.Str(ro, "nextPageToken");
@@ -318,6 +280,19 @@ public static class UpstreamClient
         return result;
     }
 
+    private static async Task<(string? Body, string? Error)> ReadBodyAsync(
+        HttpRequestMessage req, HttpClient http, CancellationToken ct)
+    {
+        using var resp = await http.SendAsync(req, ct);
+        var body = await resp.Content.ReadAsStringAsync(ct);
+        return resp.IsSuccessStatusCode
+            ? (body, null)
+            : (null, $"上游返回 HTTP {(int)resp.StatusCode}：{Snippet(body)}");
+    }
+
+    private static string? DisplayNameOrNull(string id, string? name) =>
+        string.IsNullOrWhiteSpace(name) || name == id ? null : name;
+
     private static void ApplyCustomHeaders(HttpRequestMessage req, JsonObject? headers)
     {
         if (headers is null) return;
@@ -343,28 +318,23 @@ public static class UpstreamClient
         return s.Length <= 200 ? s : s[..200] + "…";
     }
 
-    private static decimal? Num(JsonNode? node) => J.ToDecimal(node);
-
-    private static long? ToLong(JsonNode? node) => J.ToLong(node);
-
     private static long? FirstLong(JsonObject o, params string[] keys)
     {
         foreach (var k in keys)
         {
-            if (o.TryGetPropertyValue(k, out var n))
-            {
-                var l = ToLong(n);
-                if (l is > 0) return l;
-            }
+            var l = J.Long(o, k);
+            if (l is > 0) return l;
         }
         return null;
     }
 
+    private static decimal? Price(JsonObject? pricing, string primaryKey, string fallbackKey) =>
+        pricing is null ? null : J.ToDecimal(pricing[primaryKey]) ?? J.ToDecimal(pricing[fallbackKey]);
+
     /// <summary>价格换算：OpenRouter 风格是"每 token 美元"（极小的小数），×1e6 变成每百万 token；已经偏大的值视为每百万 token 原样保留。</summary>
     private static decimal? ToPerMillion(decimal? v)
     {
-        if (v is null) return null;
-        if (v.Value <= 0m) return v.Value;
-        return v.Value < 0.01m ? Math.Round(v.Value * 1_000_000m, 6) : v.Value;
+        if (v is not { } x) return null;
+        return x > 0m && x < 0.01m ? Math.Round(x * 1_000_000m, 6) : x;
     }
 }

@@ -14,7 +14,6 @@ public partial class ProviderEditDialog : Window
     private readonly JsonObject _working;
     private readonly HashSet<string> _reservedIds;
     private readonly int _initialMode;
-    private readonly bool _isNew;
     private string _autoApi = "";
 
     public string ProviderId { get; private set; } = "";
@@ -24,10 +23,10 @@ public partial class ProviderEditDialog : Window
     {
         InitializeComponent();
 
-        _isNew = provider is null;
         _reservedIds = new HashSet<string>(reservedIds, StringComparer.Ordinal);
+        var isNew = provider is null;
         // 新建时不预写 api：内置 Provider 留空才能跟随 pi 内置协议，自定义 Provider 由输入 ID 时动态补默认值
-        _orig = provider is null ? new JsonObject() : (JsonObject)provider.DeepClone();
+        _orig = isNew ? new JsonObject() : (JsonObject)provider!.DeepClone();
         _working = (JsonObject)_orig.DeepClone();
 
         Title = existingId is null ? "新建 Provider" : $"编辑 Provider — {existingId}";
@@ -45,7 +44,7 @@ public partial class ProviderEditDialog : Window
 
         // 推断初始认证方式：新建时默认显示 API Key（留空同样不会写入任何字段）；
         // 已有配置有 oauth 视为 OAuth；有 apiKey 或 authHeader 视为 API Key；否则不写入。
-        if (provider is null) _initialMode = ModeApiKey;
+        if (isNew) _initialMode = ModeApiKey;
         else if (!string.IsNullOrWhiteSpace(J.Str(_orig, "oauth"))) _initialMode = ModeOAuth;
         else if (!string.IsNullOrWhiteSpace(J.Str(_orig, "apiKey")) || J.Bool(_orig, "authHeader") == true) _initialMode = ModeApiKey;
         else _initialMode = ModeNone;
@@ -56,7 +55,7 @@ public partial class ProviderEditDialog : Window
 
         UpdateAuthPanels();
 
-        if (_isNew)
+        if (isNew)
         {
             ApiBox.Text = "";
             _autoApi = "";
@@ -66,7 +65,6 @@ public partial class ProviderEditDialog : Window
 
     private void IdBox_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
     {
-        if (!_isNew) return;
         var current = ApiBox.Text;
         var next = ProviderDefaults.ResolveAutoApi(IdBox.Text, current, _autoApi);
         if (!string.Equals(next, current, StringComparison.Ordinal))

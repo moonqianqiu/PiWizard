@@ -30,6 +30,18 @@ public sealed record ModelMetadata
         CostCacheRead = CostCacheRead ?? other.CostCacheRead,
         CostCacheWrite = CostCacheWrite ?? other.CostCacheWrite,
     };
+
+    internal static string[]? ParseInputModalities(JsonNode? node)
+    {
+        if (node is not JsonArray arr) return null;
+        var vals = arr.OfType<JsonValue>()
+            .Select(v => v.TryGetValue<string>(out var s) ? s : null)
+            .Where(s => s is "text" or "image")
+            .Select(s => s!)
+            .Distinct()
+            .ToArray();
+        return vals.Length > 0 ? vals : null;
+    }
 }
 
 public sealed record FieldPlan(string Field, string Current, string NewValue, string Action);
@@ -43,8 +55,8 @@ public static class ModelMetaApplier
     {
         var plans = new List<FieldPlan>();
 
-        plans.Add(LongPlan(model, meta, "contextWindow", "contextWindow", meta.ContextWindow, forceOverwrite));
-        plans.Add(LongPlan(model, meta, "maxTokens", "maxTokens", meta.MaxTokens, forceOverwrite));
+        plans.Add(LongPlan(model, "contextWindow", meta.ContextWindow, forceOverwrite));
+        plans.Add(LongPlan(model, "maxTokens", meta.MaxTokens, forceOverwrite));
 
         // reasoning
         {
@@ -123,7 +135,7 @@ public static class ModelMetaApplier
         else if (!existed || !cost.ContainsKey(key)) cost[key] = 0m;
     }
 
-    private static FieldPlan LongPlan(JsonObject model, ModelMetadata meta, string field, string label, long? cand, bool force)
+    private static FieldPlan LongPlan(JsonObject model, string field, long? cand, bool force)
     {
         var cur = J.Long(model, field);
         return new FieldPlan(field, cur?.ToString() ?? "—", cand?.ToString() ?? "—", Decide(cur is not null, cand is not null, force));

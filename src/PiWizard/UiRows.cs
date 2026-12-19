@@ -50,26 +50,28 @@ public sealed class ModelRow
         MaxTokens = J.Long(node, "maxTokens") is long m ? m.ToString("N0") : "—";
 
         var r = J.Bool(node, "reasoning");
-        Reasoning = r is null ? "默认" : r.Value ? "是" : "否";
-
-        var inputs = J.Array(node, "input");
-        if (inputs is null)
+        Reasoning = r switch
         {
-            Inputs = "默认";
-        }
-        else
-        {
-            var parts = inputs.OfType<JsonValue>()
-                .Select(v => v.TryGetValue<string>(out var s) ? s : null)
-                .Where(s => s is not null)
-                .Select(s => s == "image" ? "图片" : s == "text" ? "文本" : s!)
-                .ToList();
-            Inputs = parts.Count == 0 ? "（空）" : string.Join(" + ", parts);
-        }
+            null => "默认",
+            true => "是",
+            false => "否",
+        };
+        Inputs = FormatInputs(J.Array(node, "input"));
 
         var cost = J.Object(node, "cost");
         Cost = cost is null
             ? "—"
             : $"{J.Decimal(cost, "input") ?? 0m} / {J.Decimal(cost, "output") ?? 0m}";
+    }
+
+    private static string FormatInputs(JsonArray? inputs)
+    {
+        if (inputs is null) return "默认";
+        var parts = inputs.OfType<JsonValue>()
+            .Select(v => v.TryGetValue<string>(out var s) ? s : null)
+            .Where(s => s is not null)
+            .Select(s => s switch { "image" => "图片", "text" => "文本", _ => s! })
+            .ToList();
+        return parts.Count == 0 ? "（空）" : string.Join(" + ", parts);
     }
 }

@@ -10,9 +10,9 @@ public partial class OverridesDialog : Window
 {
     private readonly string _providerId;
     private readonly JsonObject _provider;
-    private readonly JsonObject _working;
     private readonly string _originalJson;
     private readonly ObservableCollection<ModelRow> _rows = new();
+    private JsonObject _working;
 
     /// <summary>点击「完成」且内容确实有变化时为 true。</summary>
     public bool Changed { get; private set; }
@@ -77,13 +77,12 @@ public partial class OverridesDialog : Window
         if (newId != row.Id)
         {
             var rebuilt = new JsonObject();
-            foreach (var (k, v) in _working)
+            foreach (var (key, value) in _working)
             {
-                if (k == row.Id) rebuilt[newId] = dlg.ResultModel.DeepClone();
-                else rebuilt[k] = v?.DeepClone();
+                if (key == row.Id) rebuilt[newId] = dlg.ResultModel.DeepClone();
+                else rebuilt[key] = value?.DeepClone();
             }
-            _working.Clear();
-            foreach (var (k, v) in rebuilt) _working[k] = v?.DeepClone();
+            _working = rebuilt;
         }
         else
         {

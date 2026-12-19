@@ -141,13 +141,8 @@ internal static class DialogHelpers
             .Select(s => s!)
             .ToList();
 
-        if (origInput is null && desired.Count == 0)
-        {
-            // 原始不是数组（或没有值）：保持原样；若工作副本此前被写入过则恢复/清除
-            RestoreKey(working, key, orig);
-            return;
-        }
-        if (origInput is not null && origInput.SequenceEqual(desired))
+        var matchOriginal = origInput is null ? desired.Count == 0 : origInput.SequenceEqual(desired);
+        if (matchOriginal)
         {
             RestoreKey(working, key, orig);
             return;
@@ -218,40 +213,28 @@ internal static class DialogHelpers
                 ApplyString(working, "apiKey", apiKeyText, orig);
                 ApplyAuthHeader(working, orig, authHeaderChecked);
                 // 只有用户主动切换模式时才清理另一模式的字段；打开后直接确定（或从失败尝试切回）会保留/恢复原样
-                if (initialMode != AuthModeApiKey) working.Remove("oauth");
-                else RestoreKey(working, "oauth", orig);
+                ClearOrRestore(working, orig, initialMode == AuthModeApiKey, "oauth");
                 break;
 
             case AuthModeOAuth:
                 var oauth = oauthText.Trim();
                 if (oauth.Length == 0) oauth = "radius";
                 ApplyString(working, "oauth", oauth, orig);
-                if (initialMode != AuthModeOAuth)
-                {
-                    working.Remove("apiKey");
-                    working.Remove("authHeader");
-                }
-                else
-                {
-                    RestoreKey(working, "apiKey", orig);
-                    RestoreKey(working, "authHeader", orig);
-                }
+                ClearOrRestore(working, orig, initialMode == AuthModeOAuth, "apiKey", "authHeader");
                 break;
 
             default:
-                if (initialMode != AuthModeNone)
-                {
-                    working.Remove("apiKey");
-                    working.Remove("oauth");
-                    working.Remove("authHeader");
-                }
-                else
-                {
-                    RestoreKey(working, "apiKey", orig);
-                    RestoreKey(working, "oauth", orig);
-                    RestoreKey(working, "authHeader", orig);
-                }
+                ClearOrRestore(working, orig, initialMode == AuthModeNone, "apiKey", "oauth", "authHeader");
                 break;
+        }
+    }
+
+    private static void ClearOrRestore(JsonObject working, JsonObject orig, bool restore, params string[] keys)
+    {
+        foreach (var key in keys)
+        {
+            if (restore) RestoreKey(working, key, orig);
+            else working.Remove(key);
         }
     }
 
