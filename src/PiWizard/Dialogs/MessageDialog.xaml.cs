@@ -49,31 +49,42 @@ public partial class MessageDialog : Window
         }
     }
 
+    /// <summary>提示图标外观：UseResourceKeys=false 时 Background / Foreground 为固定十六进制颜色，true 时为系统语义资源键。</summary>
+    internal readonly record struct MessageIconVisual(string Glyph, string Background, string Foreground, bool UseResourceKeys);
+
+    internal static MessageIconVisual ResolveIcon(MessageKind kind, bool dark)
+    {
+        // 信息与询问使用固定 Fluent 蓝（系统 Attention 色会跟随主题强调色，可能变成绿色）
+        return kind switch
+        {
+            MessageKind.Info => InfoVisual("\uE946", dark),
+            MessageKind.Question => InfoVisual("\uE897", dark),
+            MessageKind.Warning => new("\uE7BA", "SystemFillColorCautionBackgroundBrush", "SystemFillColorCautionBrush", true),
+            MessageKind.Error => new("\uE783", "SystemFillColorCriticalBackgroundBrush", "SystemFillColorCriticalBrush", true),
+            _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
+        };
+    }
+
+    private static MessageIconVisual InfoVisual(string glyph, bool dark) =>
+        new(glyph,
+            dark ? "#1B3348" : "#E5F1FB",
+            dark ? "#6CB8F6" : "#0067C0",
+            UseResourceKeys: false);
+
     private void ApplyKind(MessageKind kind)
     {
-        if (kind == MessageKind.Info)
+        var visual = ResolveIcon(kind, IsDarkTheme());
+        IconGlyphText.Text = visual.Glyph;
+        if (visual.UseResourceKeys)
         {
-            // 信息使用固定 Fluent 蓝（系统 Attention 色会跟随主题强调色，这台机器是绿色）
-            var dark = IsDarkTheme();
-            IconGlyphText.Text = "\uE946";
-            IconBadge.Background = new SolidColorBrush(dark
-                ? Color.FromRgb(0x1B, 0x33, 0x48)
-                : Color.FromRgb(0xE5, 0xF1, 0xFB));
-            IconGlyphText.Foreground = new SolidColorBrush(dark
-                ? Color.FromRgb(0x6C, 0xB8, 0xF6)
-                : Color.FromRgb(0x00, 0x67, 0xC0));
-            return;
+            IconBadge.SetResourceReference(Border.BackgroundProperty, visual.Background);
+            IconGlyphText.SetResourceReference(TextBlock.ForegroundProperty, visual.Foreground);
         }
-
-        var (glyph, bgKey, fgKey) = kind switch
+        else
         {
-            MessageKind.Warning => ("\uE7BA", "SystemFillColorCautionBackgroundBrush", "SystemFillColorCautionBrush"),
-            MessageKind.Error => ("\uE783", "SystemFillColorCriticalBackgroundBrush", "SystemFillColorCriticalBrush"),
-            _ => ("\uE897", "SystemFillColorSuccessBackgroundBrush", "SystemFillColorSuccessBrush"),
-        };
-        IconGlyphText.Text = glyph;
-        IconBadge.SetResourceReference(Border.BackgroundProperty, bgKey);
-        IconGlyphText.SetResourceReference(TextBlock.ForegroundProperty, fgKey);
+            IconBadge.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(visual.Background));
+            IconGlyphText.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString(visual.Foreground));
+        }
     }
 
     private static bool IsDarkTheme()

@@ -107,4 +107,38 @@ public class CatalogAndMatcherTests
         var catalog = ModelsDevLoader.Parse(CatalogJson);
         Assert.Empty(ModelMatcher.Match(catalog, "   "));
     }
+
+    private const string ShortIdCatalogJson = """
+    {
+      "vendor": {
+        "id": "vendor",
+        "name": "Vendor",
+        "models": {
+          "o1": { "name": "o1" },
+          "o1-pro": { "name": "o1 pro" },
+          "gpt-4o-mini": { "name": "GPT-4o mini" },
+          "deepseek-r1": { "name": "DeepSeek R1" }
+        }
+      }
+    }
+    """;
+
+    [Fact]
+    public void Match_short_id_keeps_exact_match_without_fuzzy_noise()
+    {
+        var catalog = ModelsDevLoader.Parse(ShortIdCatalogJson);
+        var m = ModelMatcher.Match(catalog, "o1");
+
+        Assert.Single(m);
+        Assert.Equal("o1", m[0].Entry.ModelId);
+        Assert.Equal("ID 完全一致", m[0].Reason);
+    }
+
+    [Fact]
+    public void Match_short_unknown_id_is_not_substring_matched()
+    {
+        var catalog = ModelsDevLoader.Parse(ShortIdCatalogJson);
+        Assert.Empty(ModelMatcher.Match(catalog, "r1"));
+        Assert.Empty(ModelMatcher.Match(catalog, "o1x"));
+    }
 }

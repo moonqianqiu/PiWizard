@@ -42,6 +42,8 @@ public static partial class ModelMatcher
             }
             else
             {
+                // 极短 ID（如 o1 / r1）做模糊/包含匹配会命中大量无关的长模型名，只保留精确与归一化匹配
+                if (normStripped.Length < 4) continue;
                 var sim = Similarity(normStripped, eStripped);
                 if (sim < 0.62) continue;
                 score = (int)(sim * 600);
