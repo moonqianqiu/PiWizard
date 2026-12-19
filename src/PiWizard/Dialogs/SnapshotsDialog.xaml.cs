@@ -38,6 +38,7 @@ public partial class SnapshotsDialog : Window
         InfoText.Text = items.Count == 0
             ? $"还没有快照。保存 models.json 时会自动备份到：{AppPaths.SnapshotDir}"
             : $"共 {items.Count} 个快照（按新→旧排序）· 目录：{AppPaths.SnapshotDir}";
+        InfoText.ToolTip = InfoText.Text;
 
         RollbackButton.IsEnabled = items.Count > 0;
     }

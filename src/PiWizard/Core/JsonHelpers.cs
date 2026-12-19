@@ -69,12 +69,18 @@ public static class J
 /// <summary>pi 支持的 API 类型。</summary>
 public static class AiApis
 {
-    public static readonly string[] All =
+    /// <summary>日常最常用的 4 种协议。</summary>
+    public static readonly string[] Common =
     {
         "openai-completions",
         "openai-responses",
         "anthropic-messages",
         "google-generative-ai",
+    };
+
+    /// <summary>专用 / 少见的协议适配器，界面上归到「专用 API」分组。</summary>
+    public static readonly string[] Specialized =
+    {
         "bedrock-converse-stream",
         "mistral-conversations",
         "azure-openai-responses",
@@ -82,6 +88,8 @@ public static class AiApis
         "typesafe-system-one",
         "cloudflare-workers-ai-system-one",
     };
+
+    public static readonly string[] All = Common.Concat(Specialized).ToArray();
 
     public static bool IsKnown(string? api) => api is not null && Array.IndexOf(All, api) >= 0;
 

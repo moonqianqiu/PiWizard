@@ -4,6 +4,7 @@
         xmlns:ui="clr-namespace:PiWizard.Ui"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         Title="PiWizard" Height="760" Width="1200" MinHeight="600" MinWidth="960"
+        Icon="pack://application:,,,/Assets/piwizard.ico"
         WindowStyle="None" ResizeMode="CanResize"
         Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
         WindowStartupLocation="CenterScreen"
@@ -189,8 +190,12 @@
                 </StackPanel>
             </Grid>
 
-            <!-- 新建 Provider -->
-            <StackPanel Grid.Row="3" Margin="14,8,14,16">
+            <!-- 新建 Provider + 设置 -->
+            <Grid Grid.Row="3" Margin="14,8,14,16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
                 <Button Click="AddProvider_Click" AutomationProperties.Name="新建 Provider" Style="{DynamicResource AccentButtonStyle}"
                         HorizontalAlignment="Stretch" Height="36" ToolTip="新建 Provider">
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
@@ -198,7 +203,11 @@
                         <TextBlock Text="新建 Provider" Margin="8,0,0,0" FontWeight="SemiBold"/>
                     </StackPanel>
                 </Button>
-            </StackPanel>
+                <Button Grid.Column="1" Click="Settings_Click" AutomationProperties.Name="设置" Width="36" Height="36" Margin="6,0,0,0"
+                        Padding="0" ToolTip="设置（代理、快照份数、外观、models.dev 缓存）">
+                    <TextBlock Text="&#xE713;" Style="{StaticResource IconGlyph}" FontSize="15"/>
+                </Button>
+            </Grid>
         </Grid>
 
         <!-- 分隔线 -->
@@ -312,7 +321,8 @@
 
             <!-- 内容 Tabs -->
             <TabControl x:Name="RightTabs" Grid.Row="2" Margin="24,0,24,0" Style="{StaticResource FluentTabControl}">
-                <TabItem Header="模型" Style="{StaticResource FluentTabItem}">
+                <TabItem Header="模型" Style="{StaticResource FluentTabItem}"
+                         ToolTip="models：给当前 Provider 新增模型；同 id 会替换内置模型，新 id 追加">
                     <DockPanel Margin="0,10,0,0">
                         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
                             <Button Click="AddModel_Click" AutomationProperties.Name="添加模型" Style="{DynamicResource AccentButtonStyle}" Height="34" Padding="14,0" Margin="0,0,6,0">
@@ -404,7 +414,8 @@
                     </DockPanel>
                 </TabItem>
 
-                <TabItem Header="内置模型覆盖" Style="{StaticResource FluentTabItem}">
+                <TabItem x:Name="OverrideTab" Header="内置模型覆盖" Style="{StaticResource FluentTabItem}"
+                         ToolTip="modelOverrides：按模型 ID 微调 pi 内置/扩展已注册模型的参数（不新增模型）">
                     <DockPanel Margin="0,10,0,0">
                         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
                             <Button Click="AddOverride_Click" AutomationProperties.Name="添加覆盖" Style="{DynamicResource AccentButtonStyle}" Height="34" Padding="14,0" Margin="0,0,6,0">
@@ -482,6 +493,9 @@
                                     </Border>
                                     <TextBlock Text="还没有模型覆盖" Style="{StaticResource EmptyStateTitle}"/>
                                     <TextBlock Text="内置 provider 的模型参数可在这里按模型 ID 覆盖" Style="{StaticResource EmptyStateHint}"/>
+                                    <TextBlock Text="modelOverrides 只微调已有内置/扩展模型，不新增模型；未知 ID 会被 pi 忽略"
+                                               Style="{StaticResource EmptyStateHint}" Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                               FontSize="11" Margin="0,4,0,0"/>
                                 </StackPanel>
                             </Grid>
                         </Border>

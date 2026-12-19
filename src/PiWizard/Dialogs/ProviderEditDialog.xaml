@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="clr-namespace:PiWizard.Ui"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
-        Title="Provider 设置" Width="660" Height="800" MinHeight="480" MinWidth="560"
+        Title="Provider 设置" Width="640" Height="700" MinHeight="460" MinWidth="560"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         WindowStyle="None" ResizeMode="CanResize"
         Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
@@ -28,85 +28,126 @@
                 </StackPanel>
             </Border>
 
-            <ScrollViewer VerticalScrollBarVisibility="Auto">
-                <StackPanel Margin="24,20,24,24">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Margin="18,12,18,14">
                     <TextBlock Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}"
                                Style="{StaticResource DialogTitle}"/>
-                    <TextBlock Text="配置 Provider 的连接信息与凭据；没动过的字段会原样保留" Style="{StaticResource DialogSubtitle}"/>
+                    <TextBlock Text="连接信息与凭据；没改过的字段原样保留，未知字段不丢失" Style="{StaticResource DialogSubtitle}"/>
 
                     <!-- 基本信息 -->
-                    <Border Style="{StaticResource CardBorder}" Padding="16">
+                    <Border Style="{StaticResource CardBorder}" Padding="14,12">
                         <StackPanel>
                             <TextBlock Text="Provider ID *" Style="{StaticResource FieldLabel}"/>
                             <TextBox x:Name="IdBox"/>
                             <TextBlock Style="{StaticResource HintText}"
-                                       Text="内置 provider 用官方 ID（如 openai / anthropic / google / openrouter）；自定义随便起（如 my-gateway）。"/>
+                                       Text="内置 provider 用官方 ID（openai / anthropic / google 等）；自定义随便起"
+                                       ToolTip="如 openai、anthropic、google、openrouter；自定义可填 my-gateway 等任意 ID。"/>
 
-                            <TextBlock Text="显示名称 name" Style="{StaticResource FieldLabel}" Margin="0,14,0,6"/>
-                            <TextBox x:Name="NameBox"/>
+                            <Grid Margin="0,10,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="1.15*"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,10,0">
+                                    <TextBlock Text="显示名称 name" Style="{StaticResource FieldLabel}"/>
+                                    <TextBox x:Name="NameBox"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1">
+                                    <TextBlock Text="API" Style="{StaticResource FieldLabel}"/>
+                                    <ComboBox x:Name="ApiBox" IsEditable="True"
+                                              ToolTip="绝大多数填 openai-completions；专用协议见「专用 API」分组，也可手动输入">
+                                        <ComboBox.GroupStyle>
+                                            <GroupStyle>
+                                                <GroupStyle.HeaderTemplate>
+                                                    <DataTemplate>
+                                                        <TextBlock Text="{Binding Name}" FontSize="11" FontWeight="SemiBold"
+                                                                   Margin="8,5,8,2"
+                                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                                    </DataTemplate>
+                                                </GroupStyle.HeaderTemplate>
+                                            </GroupStyle>
+                                        </ComboBox.GroupStyle>
+                                    </ComboBox>
+                                </StackPanel>
+                            </Grid>
 
-                            <TextBlock Text="API（留空 = 未设置）" Style="{StaticResource FieldLabel}" Margin="0,14,0,6"/>
-                            <ComboBox x:Name="ApiBox" IsEditable="True"/>
-
-                            <TextBlock Text="Base URL" Style="{StaticResource FieldLabel}" Margin="0,14,0,6"/>
+                            <TextBlock Text="Base URL" Style="{StaticResource FieldLabel}" Margin="0,10,0,5"/>
                             <TextBox x:Name="BaseUrlBox"/>
                         </StackPanel>
                     </Border>
 
-                    <!-- 凭据 -->
-                    <Border Style="{StaticResource CardBorder}" Padding="16" Margin="0,12,0,0">
+                    <!-- 认证方式 -->
+                    <Border Style="{StaticResource CardBorder}" Padding="14,12" Margin="0,10,0,0">
                         <StackPanel>
-                            <TextBlock Text="API Key" Style="{StaticResource FieldLabel}"/>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <PasswordBox x:Name="KeyBox" PasswordChar="●"/>
-                                <ToggleButton x:Name="EyeToggle" Grid.Column="1" Width="36" Height="34" Margin="6,0,0,0"
-                                              Padding="0" ToolTip="显示 / 隐藏明文"
-                                              Checked="EyeToggle_Changed" Unchecked="EyeToggle_Changed">
-                                    <TextBlock Text="&#xE7B3;" Style="{StaticResource IconGlyph}" FontSize="14"/>
-                                </ToggleButton>
-                            </Grid>
-                            <TextBlock x:Name="KeyHint" Style="{StaticResource HintText}"/>
+                            <TextBlock Text="认证方式" Style="{StaticResource FieldLabel}"/>
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton x:Name="ApiKeyRadio" GroupName="AuthMode" Content="API Key"
+                                             Checked="AuthMode_Changed" Margin="0,0,18,0"/>
+                                <RadioButton x:Name="OAuthRadio" GroupName="AuthMode" Content="OAuth 登录（radius）"
+                                             Checked="AuthMode_Changed" Margin="0,0,18,0"
+                                             ToolTip="oauth 字段只声明 OAuth 登录流程类型；实际凭证由 pi 的 /login radius 获取并保存在 auth.json"/>
+                                <RadioButton x:Name="NoneRadio" GroupName="AuthMode" Content="不写入（跟随 pi 登录 / 环境变量）"
+                                             Checked="AuthMode_Changed"
+                                             ToolTip="不写 apiKey 和 oauth；pi 使用 /login 存入 auth.json 的凭证或环境变量"/>
+                            </StackPanel>
 
-                            <CheckBox x:Name="AuthHeaderBox" IsThreeState="True" Margin="0,14,0,0"
-                                      Content="authHeader（三态：未定=不写入；把 apiKey 作为 Authorization: Bearer 发送）"/>
+                            <!-- API Key -->
+                            <StackPanel x:Name="ApiKeyPanel" Margin="0,10,0,0">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <PasswordBox x:Name="KeyBox" PasswordChar="●"/>
+                                    <ToggleButton x:Name="EyeToggle" Grid.Column="1" Width="36" Height="34" Margin="6,0,0,0"
+                                                  Padding="0" ToolTip="显示 / 隐藏明文"
+                                                  Checked="EyeToggle_Changed" Unchecked="EyeToggle_Changed">
+                                        <TextBlock Text="&#xE7B3;" Style="{StaticResource IconGlyph}" FontSize="14"/>
+                                    </ToggleButton>
+                                </Grid>
+                                <TextBlock x:Name="KeyHint" Style="{StaticResource HintText}"
+                                           TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+                                <CheckBox x:Name="AuthHeaderBox" Margin="0,8,0,0"
+                                          Content="作为 Authorization: Bearer 发送（部分网关需要）"
+                                          ToolTip="authHeader=true 时，pi 会把解析后的 apiKey 放进 Authorization: Bearer 请求头；普通 OpenAI 兼容网关一般不需要勾选"/>
+                            </StackPanel>
 
-                            <TextBlock Text="oauth（一般留空，只有 OAuth 登录流程才填，如 radius）"
-                                       Style="{StaticResource FieldLabel}" Margin="0,14,0,6"/>
-                            <ComboBox x:Name="OauthBox" IsEditable="True"/>
+                            <!-- OAuth -->
+                            <StackPanel x:Name="OAuthPanel" Margin="0,10,0,0" Visibility="Collapsed">
+                                <TextBlock Text="OAuth 类型" Style="{StaticResource FieldLabel}"/>
+                                <ComboBox x:Name="OauthBox" IsEditable="True" Width="180" HorizontalAlignment="Left"/>
+                                <TextBlock Style="{StaticResource HintText}"
+                                           Text="无需填 apiKey；运行 pi 后用 /login radius 登录（凭证存 auth.json）"/>
+                            </StackPanel>
+
+                            <!-- 不写入 -->
+                            <TextBlock x:Name="NonePanel" Margin="0,10,0,0" Style="{StaticResource HintText}"
+                                       Visibility="Collapsed"
+                                       Text="不写入 apiKey / oauth：pi 将使用 /login 存入 auth.json 的凭证或环境变量。"/>
                         </StackPanel>
                     </Border>
 
                     <!-- 高级 JSON -->
-                    <Border Style="{StaticResource CardBorder}" Padding="16" Margin="0,12,0,0">
-                        <StackPanel>
-                            <TextBlock Text="高级 JSON" Style="{StaticResource FieldLabel}" Margin="0,0,0,6"/>
+                    <Border Style="{StaticResource CardBorder}" Padding="14,8" Margin="0,10,0,0">
+                        <Expander Header="高级 JSON（headers / compat）" IsExpanded="False">
+                            <StackPanel Margin="0,6,0,4">
+                                <TextBlock Text="headers" Style="{StaticResource FieldLabel}" Margin="0,4,0,4"/>
+                                <TextBox x:Name="HeadersBox" Height="58" AcceptsReturn="True"
+                                         FontFamily="{StaticResource MonoFont}" FontSize="12.5"
+                                         TextWrapping="NoWrap" HorizontalScrollBarVisibility="Auto"
+                                         VerticalScrollBarVisibility="Auto"/>
+                                <TextBlock Style="{StaticResource HintText}"
+                                           Text="留空 = 不写入；值的写法同 apiKey（字面量 / $ENV / !command）"/>
 
-                            <Expander Header="headers" IsExpanded="False">
-                                <StackPanel Margin="0,8,0,0">
-                                    <TextBox x:Name="HeadersBox" Height="76" AcceptsReturn="True"
-                                             FontFamily="{StaticResource MonoFont}" FontSize="12.5"
-                                             TextWrapping="NoWrap" HorizontalScrollBarVisibility="Auto"
-                                             VerticalScrollBarVisibility="Auto"/>
-                                    <TextBlock Style="{StaticResource HintText}"
-                                               Text="留空 = 不写入。值的写法同 apiKey：字面量 / $ENV / !command（!command 在探测上游时不会执行）。"/>
-                                </StackPanel>
-                            </Expander>
-
-                            <Expander Header="compat" Margin="0,8,0,0" IsExpanded="False">
-                                <StackPanel Margin="0,8,0,0">
-                                    <TextBox x:Name="CompatBox" Height="100" AcceptsReturn="True"
-                                             FontFamily="{StaticResource MonoFont}" FontSize="12.5"
-                                             TextWrapping="NoWrap" HorizontalScrollBarVisibility="Auto"
-                                             VerticalScrollBarVisibility="Auto"/>
-                                    <TextBlock Style="{StaticResource HintText}"
-                                               Text="留空 = 不写入。兼容性开关（如 supportsReasoningEffort / thinkingFormat 等）。"/>
-                                </StackPanel>
-                            </Expander>
-                        </StackPanel>
+                                <TextBlock Text="compat" Style="{StaticResource FieldLabel}" Margin="0,10,0,4"/>
+                                <TextBox x:Name="CompatBox" Height="78" AcceptsReturn="True"
+                                         FontFamily="{StaticResource MonoFont}" FontSize="12.5"
+                                         TextWrapping="NoWrap" HorizontalScrollBarVisibility="Auto"
+                                         VerticalScrollBarVisibility="Auto"/>
+                                <TextBlock Style="{StaticResource HintText}"
+                                           Text="留空 = 不写入；兼容性开关（supportsReasoningEffort / thinkingFormat 等）"/>
+                            </StackPanel>
+                        </Expander>
                     </Border>
 
                     <TextBlock x:Name="ErrorText" Style="{StaticResource ErrorText}"/>

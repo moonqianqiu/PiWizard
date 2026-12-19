@@ -1,12 +1,30 @@
+using System.ComponentModel;
 using System.Globalization;
 using System.Text.Json.Nodes;
+using System.Windows.Data;
 using PiWizard.Core;
 
 namespace PiWizard.Dialogs;
 
+/// <summary>API 下拉选项：常用 4 个排前面，其余归到「专用 API」分组。</summary>
+internal sealed record ApiChoice(string Name, string Group)
+{
+    public override string ToString() => Name;
+}
+
 /// <summary>弹窗通用的"只回写改动字段"工具：把表单值和打开时的原始值比较，一致就不碰 DOM。</summary>
 internal static class DialogHelpers
 {
+    public static ICollectionView CreateApiChoices()
+    {
+        var items = AiApis.Common.Select(a => new ApiChoice(a, "常用 API"))
+            .Concat(AiApis.Specialized.Select(a => new ApiChoice(a, "专用 API")))
+            .ToList();
+        var view = new ListCollectionView(items);
+        view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(ApiChoice.Group)));
+        return view;
+    }
+
     public static string Pretty(JsonNode? node) => node is null ? "" : node.ToJsonString(ModelsDocument.WriteOptions);
 
     public static void ApplyString(JsonObject working, string key, string text, JsonObject orig)

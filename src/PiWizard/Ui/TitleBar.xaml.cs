@@ -41,6 +41,7 @@ public partial class TitleBar : UserControl
         ApplyShowMinMax(ShowMinMax);
         if (OwnerWindow is { } w)
         {
+            WindowMaximizeFix.Attach(w);
             w.StateChanged += OnWindowStateChanged;
             UpdateMaxGlyph(w);
         }

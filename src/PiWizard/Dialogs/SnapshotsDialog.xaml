@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="clr-namespace:PiWizard.Ui"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
-        Title="快照与回滚" Width="680" Height="520" MinHeight="380" MinWidth="540"
+        Title="快照与回滚" Width="640" Height="480" MinHeight="360" MinWidth="520"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         WindowStyle="None" ResizeMode="CanResize"
         Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
@@ -41,14 +41,15 @@
                 </Grid>
             </Border>
 
-            <Grid Margin="24,20,24,16">
+            <Grid Margin="18,12,18,12">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
                 <TextBlock Text="快照与回滚" Style="{StaticResource DialogTitle}"/>
-                <TextBlock x:Name="InfoText" Grid.Row="1" TextWrapping="Wrap" FontSize="12" Margin="0,6,0,12"
+                <TextBlock x:Name="InfoText" Grid.Row="1" FontSize="12" Margin="0,4,0,10"
+                           TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                 <Border Grid.Row="2" Style="{StaticResource CardBorder}" Padding="4">
                     <ListBox x:Name="SnapshotList" Style="{StaticResource FluentListBox}"

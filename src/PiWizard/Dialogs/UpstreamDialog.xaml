@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="clr-namespace:PiWizard.Ui"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
-        Title="从上游获取" Width="680" Height="680" MinHeight="460" MinWidth="520"
+        Title="从上游获取" Width="660" Height="620" MinHeight="440" MinWidth="520"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         WindowStyle="None" ResizeMode="CanResize"
         Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
@@ -34,7 +34,7 @@
                 </Grid>
             </Border>
 
-            <Grid Margin="24,20,24,16">
+            <Grid Margin="18,12,18,12">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
@@ -52,7 +52,7 @@
                                TextWrapping="Wrap" FontSize="12"/>
                 </Border>
 
-                <Grid Grid.Row="2" Margin="0,14,0,0">
+                <Grid Grid.Row="2" Margin="0,10,0,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
@@ -67,8 +67,8 @@
                               VerticalAlignment="Center" Checked="Filter_Changed" Unchecked="Filter_Changed"/>
                 </Grid>
 
-                <TextBlock Grid.Row="3" Style="{StaticResource HintText}" Margin="0,8,0,8" TextWrapping="Wrap"
-                           Text="勾选要加入 models 的模型（已配置的不会重复加入，只做提醒）。带「有元数据」的模型会在加入时自动填好能识别出的字段。"/>
+                <TextBlock Grid.Row="3" Style="{StaticResource HintText}" Margin="0,6,0,6" TextWrapping="Wrap"
+                           Text="勾选要加入 models 的模型；已配置的不会重复加入；能识别的元数据会自动填好。"/>
 
                 <Border Grid.Row="4" Style="{StaticResource CardBorder}" Padding="4">
                     <ListBox x:Name="ModelList" SelectionMode="Single"

@@ -234,6 +234,8 @@ public partial class MainWindow : Window
             StatKey.Text = "—";
             StatApi.ToolTip = null;
             StatKey.ToolTip = null;
+            OverrideTab.Visibility = Visibility.Collapsed;
+            RightTabs.SelectedIndex = 0;
             UpdateEmptyStates();
             UpdateChrome();
             return;
@@ -242,13 +244,19 @@ public partial class MainWindow : Window
         ProviderTitle.Text = pid;
         ProviderHint.Visibility = Visibility.Collapsed;
         SummaryPanel.Visibility = Visibility.Visible;
-        BuiltinBadge.Visibility = BuiltinProviders.IsBuiltin(pid) ? Visibility.Visible : Visibility.Collapsed;
+        var isBuiltin = BuiltinProviders.IsBuiltin(pid);
+        BuiltinBadge.Visibility = isBuiltin ? Visibility.Visible : Visibility.Collapsed;
 
         var api = J.Str(prov, "api") ?? "未设置";
         var baseUrl = J.Str(prov, "baseUrl") ?? "默认";
         var key = SecretResolver.Describe(J.Str(prov, "apiKey"));
         var mc = (prov["models"] as JsonArray)?.Count ?? 0;
         var oc = (prov["modelOverrides"] as JsonObject)?.Count ?? 0;
+
+        // 自定义 Provider 只用 models；「内置模型覆盖」仅对内置 Provider 有意义（若文件里已有覆盖数据也保留显示）
+        var showOverrides = isBuiltin || oc > 0;
+        OverrideTab.Visibility = showOverrides ? Visibility.Visible : Visibility.Collapsed;
+        if (!showOverrides && RightTabs.SelectedIndex == 1) RightTabs.SelectedIndex = 0;
 
         SummaryApiText.Text = "api · " + api;
         SummaryBaseUrlText.Text = "baseUrl · " + baseUrl;

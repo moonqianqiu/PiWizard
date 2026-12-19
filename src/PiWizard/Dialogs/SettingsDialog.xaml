@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="clr-namespace:PiWizard.Ui"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
-        Title="设置" Width="580" Height="620" MinHeight="480" MinWidth="480"
+        Title="设置" Width="560" Height="630" MinHeight="440" MinWidth="460"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         WindowStyle="None" ResizeMode="CanResize"
         Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
@@ -28,34 +28,35 @@
                 </StackPanel>
             </Border>
 
-            <ScrollViewer VerticalScrollBarVisibility="Auto">
-                <StackPanel Margin="24,20,24,24">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Margin="18,12,18,14">
                     <TextBlock Text="设置" Style="{StaticResource DialogTitle}"/>
                     <TextBlock Text="配置保存在程序目录的 settings.json 中（绿色便携，不写注册表 / AppData）"
                                Style="{StaticResource DialogSubtitle}"/>
 
                     <!-- 快照 -->
-                    <Border Style="{StaticResource CardBorder}" Padding="16">
+                    <Border Style="{StaticResource CardBorder}" Padding="14,12">
                         <StackPanel>
                             <TextBlock Text="快照保留份数" Style="{StaticResource FieldLabel}"/>
                             <TextBox x:Name="SnapshotBox" Width="140" HorizontalAlignment="Left"/>
                             <TextBlock Style="{StaticResource HintText}"
-                                       Text="0 = 不创建快照。快照目录固定为程序所在目录下的 .piwizard-backups。"/>
+                                       Text="0 = 不创建快照；快照目录固定为程序目录下的 .piwizard-backups"/>
                         </StackPanel>
                     </Border>
 
                     <!-- 代理 -->
-                    <Border Style="{StaticResource CardBorder}" Padding="16" Margin="0,12,0,0">
+                    <Border Style="{StaticResource CardBorder}" Padding="14,12" Margin="0,10,0,0">
                         <StackPanel>
                             <TextBlock Text="网络代理" Style="{StaticResource FieldLabel}"/>
-                            <TextBox x:Name="ProxyBox"/>
-                            <TextBlock Style="{StaticResource HintText}"
-                                       Text="留空 = 跟随系统代理；例如 http://127.0.0.1:9909。仅用于「从上游获取」「智能填充」和 models.dev 目录拉取，不读取 pi 的 settings.json。"/>
+                            <TextBox x:Name="ProxyBox" ToolTip="留空 = 跟随系统代理；示例 http://127.0.0.1:9909。仅用于「从上游获取」「智能填充」和 models.dev 目录拉取，不读取 pi 的 settings.json。"/>
+                            <TextBlock Style="{StaticResource HintText}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                       ToolTip="仅用于「从上游获取」「智能填充」和 models.dev 目录拉取，不读取 pi 的 settings.json。"
+                                       Text="留空 = 跟随系统代理，如 http://127.0.0.1:9909（不读 pi 的 settings.json）"/>
                         </StackPanel>
                     </Border>
 
                     <!-- 主题 -->
-                    <Border Style="{StaticResource CardBorder}" Padding="16" Margin="0,12,0,0">
+                    <Border Style="{StaticResource CardBorder}" Padding="14,12" Margin="0,10,0,0">
                         <StackPanel>
                             <TextBlock Text="外观" Style="{StaticResource FieldLabel}"/>
                             <ComboBox x:Name="ThemeBox" Width="200" HorizontalAlignment="Left">
@@ -64,15 +65,15 @@
                                 <ComboBoxItem Content="深色"/>
                             </ComboBox>
                             <TextBlock Style="{StaticResource HintText}"
-                                       Text="主色调跟随 Windows 系统强调色。"/>
+                                       Text="主色调跟随 Windows 系统强调色"/>
                         </StackPanel>
                     </Border>
 
                     <!-- models.dev -->
-                    <Border Style="{StaticResource CardBorder}" Padding="16" Margin="0,12,0,0">
+                    <Border Style="{StaticResource CardBorder}" Padding="14,12" Margin="0,10,0,0">
                         <StackPanel>
                             <TextBlock Text="models.dev 目录缓存" Style="{StaticResource FieldLabel}"/>
-                            <TextBlock x:Name="CacheInfo" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,10"
+                            <TextBlock x:Name="CacheInfo" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8"
                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                             <Button x:Name="RefreshCatalogButton" Click="RefreshCatalog_Click" AutomationProperties.Name="立即刷新 models.dev 目录" HorizontalAlignment="Left" Height="34" Padding="12,0">
                                 <StackPanel Orientation="Horizontal">
@@ -81,7 +82,7 @@
                                 </StackPanel>
                             </Button>
                             <TextBlock Style="{StaticResource HintText}"
-                                       Text="缓存位于程序目录 cache/models.dev.json，7 天内自动复用；拉取失败时自动退回旧缓存（离线兜底）。"/>
+                                       Text="缓存位于程序目录 cache/models.dev.json，7 天内自动复用；拉取失败退回旧缓存"/>
                         </StackPanel>
                     </Border>
 
