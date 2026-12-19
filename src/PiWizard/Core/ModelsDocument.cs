@@ -63,6 +63,8 @@ public sealed class ModelsDocument
         if (parsed is not JsonObject root)
             throw new InvalidDataException("models.json 的根节点必须是 JSON 对象。");
 
+        EnsureNoDuplicateKeys(text);
+
         if (!root.TryGetPropertyValue("providers", out var providersNode) || providersNode is null)
         {
             root["providers"] = new JsonObject();
@@ -73,6 +75,34 @@ public sealed class ModelsDocument
         }
 
         return new ModelsDocument(root);
+    }
+
+    /// <summary>JsonNode 对重复字段名不会报错，但会生成访问即抛异常的坏 DOM，因此加载时显式拒绝。</summary>
+    private static void EnsureNoDuplicateKeys(string text)
+    {
+        var reader = new Utf8JsonReader(Encoding.UTF8.GetBytes(text), new JsonReaderOptions
+        {
+            AllowTrailingCommas = true,
+            CommentHandling = JsonCommentHandling.Skip,
+        });
+        var stack = new Stack<HashSet<string>>();
+        while (reader.Read())
+        {
+            switch (reader.TokenType)
+            {
+                case JsonTokenType.StartObject:
+                    stack.Push(new HashSet<string>(StringComparer.Ordinal));
+                    break;
+                case JsonTokenType.EndObject:
+                    stack.Pop();
+                    break;
+                case JsonTokenType.PropertyName:
+                    var name = reader.GetString() ?? "";
+                    if (stack.Count > 0 && !stack.Peek().Add(name))
+                        throw new InvalidDataException($"models.json 存在重复的字段名：\"{name}\"");
+                    break;
+            }
+        }
     }
 
     public string Serialize() => Root.ToJsonString(WriteOptions);

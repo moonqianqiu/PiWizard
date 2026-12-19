@@ -80,8 +80,13 @@ public static class ModelsValidator
                     if (costNode is JsonObject cost)
                     {
                         foreach (var key in CostRequired)
-                            if (J.Decimal(cost, key) is null)
+                        {
+                            var value = J.Decimal(cost, key);
+                            if (value is null)
                                 issues.Add(new ValidationIssue(false, $"模型 \"{label}\" 的 cost 缺少 {key}（schema 要求四项必填）"));
+                            else if (value < 0)
+                                issues.Add(new ValidationIssue(false, $"模型 \"{label}\" 的 cost.{key} 不能为负数"));
+                        }
                     }
                     else
                     {
@@ -89,15 +94,22 @@ public static class ModelsValidator
                     }
                 }
 
-                if (mo["input"] is JsonArray input)
+                if (mo.TryGetPropertyValue("input", out var inputNode) && inputNode is not null)
                 {
-                    foreach (var item in input)
+                    if (inputNode is not JsonArray input)
                     {
-                        var s = item is JsonValue v && v.TryGetValue<string>(out var ss) ? ss : null;
-                        if (s is not ("text" or "image"))
+                        issues.Add(new ValidationIssue(false, $"模型 \"{label}\" 的 input 不是数组"));
+                    }
+                    else
+                    {
+                        foreach (var item in input)
                         {
-                            issues.Add(new ValidationIssue(false, $"模型 \"{label}\" 的 input 含有非 text/image 的值"));
-                            break;
+                            var s = item is JsonValue v && v.TryGetValue<string>(out var ss) ? ss : null;
+                            if (s is not ("text" or "image"))
+                            {
+                                issues.Add(new ValidationIssue(false, $"模型 \"{label}\" 的 input 含有非 text/image 的值"));
+                                break;
+                            }
                         }
                     }
                 }

@@ -24,14 +24,21 @@ public partial class SettingsDialog : Window
 
     private void UpdateCacheInfo()
     {
-        var t = ModelsDevLoader.GetCacheTime(AppPaths.ModelsDevCachePath);
-        if (t is null)
+        try
+        {
+            var t = ModelsDevLoader.GetCacheTime(AppPaths.ModelsDevCachePath);
+            if (t is null)
+            {
+                CacheInfo.Text = "本地缓存：无";
+                return;
+            }
+            var len = new FileInfo(AppPaths.ModelsDevCachePath).Length;
+            CacheInfo.Text = $"本地缓存：{t.Value:yyyy-MM-dd HH:mm}（{SnapshotManager.FormatSize(len)}，7 天内有效）";
+        }
+        catch
         {
             CacheInfo.Text = "本地缓存：无";
-            return;
         }
-        var len = new FileInfo(AppPaths.ModelsDevCachePath).Length;
-        CacheInfo.Text = $"本地缓存：{t.Value:yyyy-MM-dd HH:mm}（{SnapshotManager.FormatSize(len)}，7 天内有效）";
     }
 
     private async void RefreshCatalog_Click(object sender, RoutedEventArgs e)

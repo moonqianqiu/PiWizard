@@ -371,8 +371,8 @@ public partial class MainWindow : Window
             if (!MessageDialog.Confirm(this,
                     $"所选目录下没有 {AppPaths.ModelsFileName}，是否在该目录新建一个空白 models.json？",
                     "新建 models.json", "新建", "取消", MessageKind.Question)) return;
-            TryLoadDir(dir, createIfMissing: true);
-            SetStatus($"已新建空白文档：{_filePath}（点击「保存」后写入）");
+            if (TryLoadDir(dir, createIfMissing: true))
+                SetStatus($"已新建空白文档：{_filePath}（点击「保存」后写入）");
         }
     }
 
@@ -442,6 +442,8 @@ public partial class MainWindow : Window
 
     private void Snapshots_Click(object sender, RoutedEventArgs e)
     {
+        if (!ConfirmDiscardIfDirty()) return;
+
         var dlg = new SnapshotsDialog(_filePath, _settings.SnapshotCount) { Owner = this };
         dlg.ShowDialog();
         if (!dlg.Restored) return;
@@ -455,6 +457,11 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
+            // 回滚后的文件无法解析时，不要继续把旧内存文档当作当前文件的内容
+            _doc = null;
+            _dirty = false;
+            RefreshAll();
+            SetStatus("回滚后重新加载失败：" + ex.Message);
             MessageDialog.Show(this, "回滚后重新加载失败：" + ex.Message, "重新加载失败", MessageKind.Error);
         }
     }

@@ -80,6 +80,25 @@ public class SnapshotTests : IDisposable
     }
 
     [Fact]
+    public void Restore_cleans_up_temp_file_when_replace_fails()
+    {
+        var snapDir = Path.Combine(_dir, ".piwizard-backups");
+        var mgr = new SnapshotManager(snapDir);
+        var snap = mgr.CreateSnapshot(_source)!;
+
+        // 目标路径是指向快照的目录，替换目标必然失败
+        var blockedDir = Path.Combine(_dir, "blocked");
+        Directory.CreateDirectory(blockedDir);
+        var target = Path.Combine(blockedDir, "models.json");
+        Directory.CreateDirectory(target);
+
+        Assert.ThrowsAny<Exception>(() => mgr.Restore(snap, target, keep: 10));
+
+        var tmp = Path.Combine(blockedDir, ".models.json.restore.tmp");
+        Assert.False(File.Exists(tmp));
+    }
+
+    [Fact]
     public void List_sorts_newest_first()
     {
         var snapDir = Path.Combine(_dir, ".piwizard-backups");

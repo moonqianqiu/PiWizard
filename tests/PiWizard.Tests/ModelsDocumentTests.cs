@@ -130,6 +130,14 @@ public class ModelsDocumentTests : IDisposable
     }
 
     [Fact]
+    public void Load_duplicate_json_keys_throws_InvalidDataException()
+    {
+        var path = Path.Combine(_dir, "dup.json");
+        File.WriteAllText(path, """{"providers":{"p":{},"p":{}}}""");
+        Assert.Throws<InvalidDataException>(() => ModelsDocument.Load(path));
+    }
+
+    [Fact]
     public void Load_invalid_root_throws()
     {
         var path = Path.Combine(_dir, "bad.json");

@@ -99,4 +99,24 @@ public class ModelsValidatorTests
         var issues = ModelsValidator.Validate(root);
         Assert.Contains(issues, i => !i.IsError && i.Message.Contains("非 text/image"));
     }
+
+    [Fact]
+    public void Input_not_an_array_is_warning()
+    {
+        var root = Parse("""
+        {"providers":{"p":{"baseUrl":"https://x/v1","api":"openai-completions","models":[{"id":"m1","input":"text"}]}}}
+        """);
+        var issues = ModelsValidator.Validate(root);
+        Assert.Contains(issues, i => !i.IsError && i.Message.Contains("input 不是数组"));
+    }
+
+    [Fact]
+    public void Negative_cost_is_warning()
+    {
+        var root = Parse("""
+        {"providers":{"p":{"baseUrl":"https://x/v1","api":"openai-completions","models":[{"id":"m1","cost":{"input":-1,"output":2,"cacheRead":0,"cacheWrite":0}}]}}}
+        """);
+        var issues = ModelsValidator.Validate(root);
+        Assert.Contains(issues, i => !i.IsError && i.Message.Contains("cost.input 不能为负数"));
+    }
 }

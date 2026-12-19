@@ -15,10 +15,17 @@ public sealed class SnapshotManager
     public IReadOnlyList<FileInfo> List()
     {
         if (!Directory.Exists(DirectoryPath)) return Array.Empty<FileInfo>();
-        return new DirectoryInfo(DirectoryPath)
-            .GetFiles("*.json")
-            .OrderByDescending(f => f.Name, StringComparer.Ordinal)
-            .ToList();
+        try
+        {
+            return new DirectoryInfo(DirectoryPath)
+                .GetFiles("*.json")
+                .OrderByDescending(f => f.Name, StringComparer.Ordinal)
+                .ToList();
+        }
+        catch
+        {
+            return Array.Empty<FileInfo>();
+        }
     }
 
     /// <summary>把 sourceFile 复制一份快照；源文件不存在时返回 null。suffix 用于 pre-restore 之类的标记。</summary>
@@ -50,11 +57,19 @@ public sealed class SnapshotManager
     public void Restore(string snapshotPath, string targetFile, int keep)
     {
         CreateSnapshot(targetFile, "pre-restore");
-        var dir = Path.GetDirectoryName(targetFile)!;
-        Directory.CreateDirectory(dir);
-        var tmp = Path.Combine(dir, "." + Path.GetFileName(targetFile) + ".restore.tmp");
-        File.Copy(snapshotPath, tmp, overwrite: true);
-        File.Move(tmp, targetFile, overwrite: true);
+        var dir = Path.GetDirectoryName(targetFile);
+        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+        var tmp = Path.Combine(dir ?? "", "." + Path.GetFileName(targetFile) + ".restore.tmp");
+        try
+        {
+            File.Copy(snapshotPath, tmp, overwrite: true);
+            File.Move(tmp, targetFile, overwrite: true);
+        }
+        catch
+        {
+            try { if (File.Exists(tmp)) File.Delete(tmp); } catch { /* 清理失败不掩盖原始异常 */ }
+            throw;
+        }
         Rotate(keep);
     }
 
