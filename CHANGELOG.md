@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-19
+
 ### Changed
 
 - 新建 Provider 时：内置 Provider ID 不再默认写入 `api: openai-completions`，API 留空跟随 pi 内置协议；自定义 Provider 仍默认填充 `openai-completions`，手动改过 API 后不再被覆盖。
