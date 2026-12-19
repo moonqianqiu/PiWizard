@@ -7,7 +7,7 @@
     <AssemblyName>PiWizard</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <PackageLicenseExpression>MPL-2.0</PackageLicenseExpression>
-    <Version>0.3.3</Version>
+    <Version>0.3.4</Version>
     <ApplicationIcon>Assets\piwizard.ico</ApplicationIcon>
     <!-- 内置 Fluent 主题的 ThemeMode 仍带实验性诊断，这里显式启用 -->
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
