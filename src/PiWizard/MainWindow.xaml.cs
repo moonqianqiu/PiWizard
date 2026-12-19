@@ -92,7 +92,7 @@ public partial class MainWindow : Window
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, ex.Message, "加载失败", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageDialog.Show(this, ex.Message, "加载失败", MessageKind.Error);
                 return false;
             }
         }
@@ -108,10 +108,9 @@ public partial class MainWindow : Window
     private bool ConfirmDiscardIfDirty()
     {
         if (!_dirty) return true;
-        var r = MessageBox.Show(this, "当前有未保存的更改，要先保存吗？", "PiWizard",
-            MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
-        if (r == MessageBoxResult.Cancel) return false;
-        if (r == MessageBoxResult.Yes) return TrySave();
+        var r = MessageDialog.AskSave(this, "当前有未保存的更改，要先保存吗？");
+        if (r == SavePromptResult.Cancel) return false;
+        if (r == SavePromptResult.Save) return TrySave();
         return true;
     }
 
@@ -324,8 +323,9 @@ public partial class MainWindow : Window
         var modelPath = Path.Combine(dir, AppPaths.ModelsFileName);
         if (!File.Exists(modelPath))
         {
-            if (MessageBox.Show(this, $"所选目录下没有 {AppPaths.ModelsFileName}，是否在该目录新建一个空白 models.json？",
-                    "PiWizard", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            if (!MessageDialog.Confirm(this,
+                    $"所选目录下没有 {AppPaths.ModelsFileName}，是否在该目录新建一个空白 models.json？",
+                    "新建 models.json", "新建", "取消", MessageKind.Question)) return;
             TryLoadDir(dir, createIfMissing: true);
             SetStatus($"已新建空白文档：{_filePath}（点击「保存」后写入）");
         }
@@ -343,15 +343,15 @@ public partial class MainWindow : Window
 
         if (errors.Count > 0)
         {
-            MessageBox.Show(this, "校验未通过，无法保存：\n\n" + JoinIssues(errors), "校验失败",
-                MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageDialog.Show(this, "校验未通过，无法保存：\n\n" + JoinIssues(errors), "校验失败", MessageKind.Error);
             return false;
         }
 
         if (warnings.Count > 0)
         {
-            if (MessageBox.Show(this, "保存前有以下提醒：\n\n" + JoinIssues(warnings) + "\n\n仍要保存吗？", "PiWizard",
-                    MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return false;
+            if (!MessageDialog.Confirm(this,
+                    "保存前有以下提醒：\n\n" + JoinIssues(warnings) + "\n\n仍要保存吗？",
+                    "保存前提醒", "仍要保存", "取消", MessageKind.Warning)) return false;
         }
 
         string? snap = null;
@@ -364,8 +364,7 @@ public partial class MainWindow : Window
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, "创建快照失败（保存仍会继续）：" + ex.Message, "PiWizard",
-                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageDialog.Show(this, "创建快照失败（保存仍会继续）：" + ex.Message, "快照创建失败", MessageKind.Warning);
             }
         }
 
@@ -375,7 +374,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, "保存失败：" + ex.Message, "PiWizard", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageDialog.Show(this, "保存失败：" + ex.Message, "保存失败", MessageKind.Error);
             return false;
         }
 
@@ -407,7 +406,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, "回滚后重新加载失败：" + ex.Message, "PiWizard", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageDialog.Show(this, "回滚后重新加载失败：" + ex.Message, "重新加载失败", MessageKind.Error);
         }
     }
 
@@ -470,8 +469,8 @@ public partial class MainWindow : Window
     {
         var pid = CurrentProviderId;
         if (_doc is null || pid is null) return;
-        if (MessageBox.Show(this, $"确定删除 Provider \"{pid}\" 及其下的所有模型和覆盖吗？", "删除确认",
-                MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+        if (!MessageDialog.Confirm(this, $"确定删除 Provider \"{pid}\" 及其下的所有模型和覆盖吗？",
+                "删除确认", "删除", "取消", MessageKind.Warning)) return;
 
         _doc.Providers.Remove(pid);
         MarkDirty();
@@ -537,8 +536,8 @@ public partial class MainWindow : Window
 
         var rows = ModelGrid.SelectedItems.OfType<ModelRow>().ToList();
         if (rows.Count == 0) return;
-        if (MessageBox.Show(this, $"确定删除选中的 {rows.Count} 个模型吗？", "删除确认",
-                MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+        if (!MessageDialog.Confirm(this, $"确定删除选中的 {rows.Count} 个模型吗？",
+                "删除确认", "删除", "取消", MessageKind.Warning)) return;
 
         var indices = new List<int>();
         foreach (var row in rows)
@@ -580,7 +579,7 @@ public partial class MainWindow : Window
         if (!result.Success)
         {
             SetStatus("上游探测失败：" + result.Error);
-            MessageBox.Show(this, "上游探测失败：\n\n" + result.Error, "从上游获取", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageDialog.Show(this, "上游探测失败：\n\n" + result.Error, "上游探测失败", MessageKind.Warning);
             return;
         }
 
@@ -633,7 +632,7 @@ public partial class MainWindow : Window
         var selected = ModelGrid.SelectedItems.OfType<ModelRow>().ToList();
         if (selected.Count != 1)
         {
-            MessageBox.Show(this, "请先在模型列表里选中 1 个模型。", "智能填充", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageDialog.Show(this, "请先在模型列表里选中 1 个模型。", "智能填充", MessageKind.Info);
             return;
         }
 

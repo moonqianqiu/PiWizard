@@ -52,7 +52,7 @@ public partial class SnapshotsDialog : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, "打开目录失败：" + ex.Message, "PiWizard", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageDialog.Show(this, "打开目录失败：" + ex.Message, "打开目录失败", MessageKind.Error);
         }
     }
 
@@ -61,13 +61,13 @@ public partial class SnapshotsDialog : Window
         if (SnapshotList.SelectedItem is not SnapItem item) return;
         if (string.IsNullOrWhiteSpace(_targetFile))
         {
-            MessageBox.Show(this, "当前没有目标 models.json 路径，无法回滚。", "PiWizard", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageDialog.Show(this, "当前没有目标 models.json 路径，无法回滚。", "无法回滚", MessageKind.Info);
             return;
         }
 
-        if (MessageBox.Show(this,
+        if (!MessageDialog.Confirm(this,
                 $"确定把 {Path.GetFileName(_targetFile)} 回滚到：\n{item.File.Name}？\n\n回滚前，当前文件也会自动快照一份（pre-restore）以免后悔。",
-                "回滚确认", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+                "回滚确认", "回滚", "取消", MessageKind.Warning)) return;
 
         try
         {
@@ -77,7 +77,7 @@ public partial class SnapshotsDialog : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, "回滚失败：" + ex.Message, "PiWizard", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageDialog.Show(this, "回滚失败：" + ex.Message, "回滚失败", MessageKind.Error);
         }
     }
 }

@@ -25,6 +25,7 @@ PiWizard 是一个基于 **WPF + .NET 10**（内置 Fluent 主题）的 Windows 
 - **认证方式分开配置**：Provider 弹窗里用三选一区分——API Key（可勾选 `authHeader` 作为 `Authorization: Bearer` 发送）/ OAuth 登录（`oauth: "radius"`，凭证由 pi 的 `/login radius` 存到 `auth.json`）/ 不写入（跟随 pi 登录或环境变量）。
 - **API Key**：支持 pi 的三种写法——明文 / `$ENV_NAME` 环境变量引用 / `!command`。界面默认打码（可点 👁 显示），`$ENV` 与 `!command` 原样保存；**`!command` 永不自动执行**（探测上游时遇到会跳过并提示）。明文 key 会直接保存在 `models.json` 中，界面会给出提醒。
 - **外观**：Fluent 2 风格界面（左侧导航 + 卡片式布局 + 自绘标题栏 + 多尺寸应用图标），主色跟随 Windows 系统强调色；跟随系统 / 浅色 / 深色可切换。
+- **统一 Fluent 提示弹窗**：所有信息 / 警告 / 错误 / 确认提示都使用自绘 Fluent 弹窗（彩色圆形图标、长文本可滚动、右键复制全部、Enter/Esc 快捷键，默认焦点防误删），浅色/深色自适应；只有选择配置目录仍用系统文件夹选择器。
 - **网络**：自带代理设置（留空 = 跟随系统），仅用于上游探测和 models.dev 拉取；**不读取 pi 的 `settings.json`**。
 
 ## 🚀 运行 / 构建
@@ -70,7 +71,7 @@ PiWizard/
 │  ├─ App.xaml(.cs)               # 应用入口、Fluent 主题切换
 │  ├─ MainWindow.xaml(.cs)        # 主窗口：左 Provider 列表 + 右模型表格
 │  ├─ UiRows.cs                   # 表格行展示模型
-│  ├─ Dialogs/                    # Provider / 模型 / 内置覆盖弹窗、上游列表、智能填充、快照、设置
+│  ├─ Dialogs/                    # Provider / 模型 / 内置覆盖 / 统一提示弹窗、上游列表、智能填充、快照、设置
 │  ├─ Themes/Styles.xaml          # 统一 Fluent 风格样式（按钮 / 标签页 / 表格 / 列表 / 标题栏）
 │  ├─ Assets/piwizard.ico         # 多尺寸应用图标（exe + 窗口）
 │  ├─ Ui/TitleBar.xaml(.cs)       # 自绘窗口标题栏（最小化 / 最大化 / 关闭）

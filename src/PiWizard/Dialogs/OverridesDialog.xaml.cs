@@ -98,8 +98,8 @@ public partial class OverridesDialog : Window
         var rows = OverrideGrid.SelectedItems.OfType<ModelRow>().ToList();
         if (rows.Count == 0) return;
 
-        if (MessageBox.Show(this, $"确定删除选中的 {rows.Count} 条模型覆盖吗？", "删除确认",
-                MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+        if (!MessageDialog.Confirm(this, $"确定删除选中的 {rows.Count} 条模型覆盖吗？",
+                "删除确认", "删除", "取消", MessageKind.Warning)) return;
 
         foreach (var row in rows) _working.Remove(row.Id);
         RefreshRows();
