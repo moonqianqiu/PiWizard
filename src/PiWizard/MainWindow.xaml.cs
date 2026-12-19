@@ -23,7 +23,6 @@ public partial class MainWindow : Window
 
     private readonly ObservableCollection<ProviderRow> _providerRows = new();
     private readonly ObservableCollection<ModelRow> _modelRows = new();
-    private readonly ObservableCollection<ModelRow> _overrideRows = new();
     private readonly ICollectionView _providerView;
     private string _providerFilter = "";
 
@@ -43,7 +42,6 @@ public partial class MainWindow : Window
             (_providerFilter.Length == 0 || r.Id.Contains(_providerFilter, StringComparison.OrdinalIgnoreCase));
         ProviderList.ItemsSource = _providerView;
         ModelGrid.ItemsSource = _modelRows;
-        OverrideGrid.ItemsSource = _overrideRows;
         Loaded += MainWindow_Loaded;
         Closing += MainWindow_Closing;
     }
@@ -214,32 +212,34 @@ public partial class MainWindow : Window
     private void RefreshDetail()
     {
         _modelRows.Clear();
-        _overrideRows.Clear();
 
         var pid = CurrentProviderId;
         var prov = CurrentProvider;
 
         if (pid is null || prov is null)
         {
-            ProviderTitle.Text = "未选择 Provider";
-            BuiltinBadge.Visibility = Visibility.Collapsed;
-            SummaryPanel.Visibility = Visibility.Collapsed;
-            ProviderHint.Text = _doc is null ? "" : _providerRows.Count == 0
-                ? "在左侧点击「新建 Provider」开始添加。"
-                : "在左侧选择一个 Provider 查看或编辑。";
-            ProviderHint.Visibility = ProviderHint.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-            StatModels.Text = "0";
-            StatOverrides.Text = "0";
-            StatApi.Text = "—";
-            StatKey.Text = "—";
-            StatApi.ToolTip = null;
-            StatKey.ToolTip = null;
-            OverrideTab.Visibility = Visibility.Collapsed;
-            RightTabs.SelectedIndex = 0;
+            // 未选中 Provider：右侧只保留干净的空状态，不显示统计卡 / 工具栏 / 空表格
+            ProviderHeader.Visibility = Visibility.Collapsed;
+            StatsPanel.Visibility = Visibility.Collapsed;
+            RightContent.Visibility = Visibility.Collapsed;
+            RightEmptyPanel.Visibility = Visibility.Visible;
+
+            var hasAny = _providerRows.Count > 0;
+            RightEmptyTitle.Text = hasAny ? "未选择 Provider" : "还没有 Provider";
+            RightEmptyHint.Text = hasAny
+                ? "在左侧选择一个 Provider 查看或编辑"
+                : "点击下方按钮新建一个，或先点左上角选择 pi 配置目录";
+            RightEmptyNewButton.Visibility = hasAny ? Visibility.Collapsed : Visibility.Visible;
+
             UpdateEmptyStates();
             UpdateChrome();
             return;
         }
+
+        ProviderHeader.Visibility = Visibility.Visible;
+        StatsPanel.Visibility = Visibility.Visible;
+        RightContent.Visibility = Visibility.Visible;
+        RightEmptyPanel.Visibility = Visibility.Collapsed;
 
         ProviderTitle.Text = pid;
         ProviderHint.Visibility = Visibility.Collapsed;
@@ -253,10 +253,10 @@ public partial class MainWindow : Window
         var mc = (prov["models"] as JsonArray)?.Count ?? 0;
         var oc = (prov["modelOverrides"] as JsonObject)?.Count ?? 0;
 
-        // 自定义 Provider 只用 models；「内置模型覆盖」仅对内置 Provider 有意义（若文件里已有覆盖数据也保留显示）
+        // 内置模型覆盖作为工具栏按钮/弹窗：内置 Provider 始终可进；自定义 Provider 仅在已有覆盖数据时保留入口
         var showOverrides = isBuiltin || oc > 0;
-        OverrideTab.Visibility = showOverrides ? Visibility.Visible : Visibility.Collapsed;
-        if (!showOverrides && RightTabs.SelectedIndex == 1) RightTabs.SelectedIndex = 0;
+        OverridesButton.Visibility = showOverrides ? Visibility.Visible : Visibility.Collapsed;
+        OverridesButtonText.Text = (isBuiltin ? "内置模型覆盖" : "模型覆盖") + $" ({oc})";
 
         SummaryApiText.Text = "api · " + api;
         SummaryBaseUrlText.Text = "baseUrl · " + baseUrl;
@@ -273,10 +273,6 @@ public partial class MainWindow : Window
             foreach (var n in arr)
                 if (n is JsonObject mo) _modelRows.Add(new ModelRow(mo));
 
-        if (prov["modelOverrides"] is JsonObject ov)
-            foreach (var (k, v) in ov)
-                if (v is JsonObject mo) _overrideRows.Add(new ModelRow(mo, k));
-
         UpdateEmptyStates();
         UpdateChrome();
     }
@@ -285,8 +281,6 @@ public partial class MainWindow : Window
     {
         ModelGrid.Visibility = _modelRows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         ModelEmpty.Visibility = _modelRows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        OverrideGrid.Visibility = _overrideRows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        OverrideEmpty.Visibility = _overrideRows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void UpdateChrome()
@@ -653,78 +647,19 @@ public partial class MainWindow : Window
         SetStatus($"已为 \"{row.Id}\" 填充元数据（{(dlg.ForceOverwrite ? "强制覆盖" : "只补空白字段")}）");
     }
 
-    // ---------- 内置模型覆盖（modelOverrides）----------
+    // ---------- 内置模型覆盖（modelOverrides）弹窗 ----------
 
-    private void AddOverride_Click(object sender, RoutedEventArgs e)
+    private void Overrides_Click(object sender, RoutedEventArgs e)
     {
         var pid = CurrentProviderId;
         var prov = CurrentProvider;
         if (pid is null || prov is null) return;
 
-        var reserved = (prov["modelOverrides"] as JsonObject)?.Select(kv => kv.Key) ?? Enumerable.Empty<string>();
-        var dlg = new ModelEditDialog(pid, prov, null, true, reserved) { Owner = this };
-        if (dlg.ShowDialog() != true || dlg.ResultModel is null) return;
-
-        if (prov["modelOverrides"] is not JsonObject ov)
-        {
-            ov = new JsonObject();
-            prov["modelOverrides"] = ov;
-        }
-        ov[dlg.ResultId] = dlg.ResultModel;
-        MarkDirty();
-        RefreshAll(pid);
-        SetStatus($"已添加内置模型覆盖 \"{dlg.ResultId}\"（记得点保存）");
-    }
-
-    private void OverrideGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e) => EditOverride(OverrideGrid.SelectedItem as ModelRow);
-
-    private void EditOverride_Click(object sender, RoutedEventArgs e) => EditOverride(OverrideGrid.SelectedItem as ModelRow);
-
-    private void EditOverride(ModelRow? row)
-    {
-        var pid = CurrentProviderId;
-        var prov = CurrentProvider;
-        if (row is null || pid is null || prov is null || prov["modelOverrides"] is not JsonObject ov) return;
-
-        var reserved = ov.Select(kv => kv.Key).Where(k => k != row.Id);
-        var dlg = new ModelEditDialog(pid, prov, row.Node, true, reserved, row.Id) { Owner = this };
-        if (dlg.ShowDialog() != true || dlg.ResultModel is null) return;
-
-        var newId = dlg.ResultId;
-        if (newId != row.Id)
-        {
-            var rebuilt = new JsonObject();
-            foreach (var (k, v) in ov)
-            {
-                if (k == row.Id) rebuilt[newId] = dlg.ResultModel.DeepClone();
-                else rebuilt[k] = v?.DeepClone();
-            }
-            prov["modelOverrides"] = rebuilt;
-        }
-        else
-        {
-            ov[row.Id] = dlg.ResultModel.DeepClone();
-        }
+        var dlg = new OverridesDialog(pid, prov) { Owner = this };
+        if (dlg.ShowDialog() != true || !dlg.Changed) return;
 
         MarkDirty();
         RefreshAll(pid);
-        SetStatus($"已更新内置模型覆盖 \"{newId}\"（记得点保存）");
-    }
-
-    private void DeleteOverrides_Click(object sender, RoutedEventArgs e)
-    {
-        var pid = CurrentProviderId;
-        var prov = CurrentProvider;
-        if (pid is null || prov is null || prov["modelOverrides"] is not JsonObject ov) return;
-
-        var rows = OverrideGrid.SelectedItems.OfType<ModelRow>().ToList();
-        if (rows.Count == 0) return;
-        if (MessageBox.Show(this, $"确定删除选中的 {rows.Count} 条内置模型覆盖吗？", "删除确认",
-                MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
-
-        foreach (var row in rows) ov.Remove(row.Id);
-        MarkDirty();
-        RefreshAll(pid);
-        SetStatus($"已删除 {rows.Count} 条内置模型覆盖（记得点保存）");
+        SetStatus($"已更新 \"{pid}\" 的模型覆盖（记得点保存）");
     }
 }

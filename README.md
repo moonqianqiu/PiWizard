@@ -6,7 +6,7 @@ PiWizard 是一个基于 **WPF + .NET 10**（内置 Fluent 主题）的 Windows 
 
 ## ✨ 功能
 
-- **可视化编辑**：Provider、模型列表、内置模型覆盖（`modelOverrides`）都是表单 + 表格，双击即可编辑。
+- **可视化编辑**：Provider、模型列表、内置模型覆盖（`modelOverrides`）都是表单 + 表格，双击即可编辑；内置模型覆盖从模型工具栏按钮进入独立弹窗；未选择 Provider 时右侧显示干净空状态。
 - **自动定位 + 手动选择**：默认读取 `%USERPROFILE%\.pi\agent\models.json`，也可以点「配置目录」选择 pi 的 agent 目录；目录下没有 `models.json` 时可以新建空白文档。
 - **保真写回**：用 `JsonNode` 做 DOM 级局部编辑，只回写你动过的字段；未知字段（pi 未来新增的）和原有键顺序原样保留。
 - **⬇ 从上游获取**：支持三类上游接口拉取模型列表，可勾选批量加入 `models`，并标出「已配置但上游列表里没有」的模型。
@@ -68,9 +68,9 @@ PiWizard/
 ├─ LICENSE                        # MPL-2.0
 ├─ src/PiWizard/
 │  ├─ App.xaml(.cs)               # 应用入口、Fluent 主题切换
-│  ├─ MainWindow.xaml(.cs)        # 主窗口：左 Provider 列表 + 右模型/覆盖表格
+│  ├─ MainWindow.xaml(.cs)        # 主窗口：左 Provider 列表 + 右模型表格
 │  ├─ UiRows.cs                   # 表格行展示模型
-│  ├─ Dialogs/                    # Provider / 模型编辑、上游列表、智能填充、快照、设置
+│  ├─ Dialogs/                    # Provider / 模型 / 内置覆盖弹窗、上游列表、智能填充、快照、设置
 │  ├─ Themes/Styles.xaml          # 统一 Fluent 风格样式（按钮 / 标签页 / 表格 / 列表 / 标题栏）
 │  ├─ Assets/piwizard.ico         # 多尺寸应用图标（exe + 窗口）
 │  ├─ Ui/TitleBar.xaml(.cs)       # 自绘窗口标题栏（最小化 / 最大化 / 关闭）

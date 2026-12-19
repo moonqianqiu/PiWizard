@@ -223,7 +223,7 @@
             </Grid.RowDefinitions>
 
             <!-- Provider 头部 -->
-            <Grid Margin="24,18,24,12">
+            <Grid x:Name="ProviderHeader" Margin="24,18,24,12">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
@@ -290,7 +290,7 @@
             </Grid>
 
             <!-- 统计卡片 -->
-            <UniformGrid Grid.Row="1" Columns="4" Margin="24,0,24,16">
+            <UniformGrid x:Name="StatsPanel" Grid.Row="1" Columns="4" Margin="24,0,24,16">
                 <Border Style="{StaticResource CardBorder}" Padding="14,10" Margin="0,0,10,0">
                     <StackPanel>
                         <TextBlock Text="模型" Style="{StaticResource SectionLabel}" FontWeight="Normal" FontSize="12"/>
@@ -319,12 +319,14 @@
                 </Border>
             </UniformGrid>
 
-            <!-- 内容 Tabs -->
-            <TabControl x:Name="RightTabs" Grid.Row="2" Margin="24,0,24,0" Style="{StaticResource FluentTabControl}">
-                <TabItem Header="模型" Style="{StaticResource FluentTabItem}"
-                         ToolTip="models：给当前 Provider 新增模型；同 id 会替换内置模型，新 id 追加">
-                    <DockPanel Margin="0,10,0,0">
-                        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
+            <!-- 模型内容 -->
+            <DockPanel x:Name="RightContent" Grid.Row="2" Margin="24,0,24,0">
+                <Grid DockPanel.Dock="Top" Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal">
                             <Button Click="AddModel_Click" AutomationProperties.Name="添加模型" Style="{DynamicResource AccentButtonStyle}" Height="34" Padding="14,0" Margin="0,0,6,0">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="&#xE710;" Style="{StaticResource IconGlyph}" FontSize="12"/>
@@ -351,7 +353,13 @@
                                     <TextBlock Text="删除所选" Margin="6,0,0,0"/>
                                 </StackPanel>
                             </Button>
-                        </StackPanel>
+                    </StackPanel>
+                    <Button x:Name="OverridesButton" Grid.Column="1" Click="Overrides_Click" Height="34" Padding="12,0"
+                            AutomationProperties.Name="内置模型覆盖"
+                            ToolTip="modelOverrides：按模型 ID 微调 pi 内置/扩展已注册模型的参数（不新增模型）">
+                        <TextBlock x:Name="OverridesButtonText" Text="内置模型覆盖 (0)"/>
+                    </Button>
+                </Grid>
 
                         <Border Style="{StaticResource CardBorder}" Padding="2">
                             <Grid>
@@ -412,96 +420,26 @@
                             </Grid>
                         </Border>
                     </DockPanel>
-                </TabItem>
 
-                <TabItem x:Name="OverrideTab" Header="内置模型覆盖" Style="{StaticResource FluentTabItem}"
-                         ToolTip="modelOverrides：按模型 ID 微调 pi 内置/扩展已注册模型的参数（不新增模型）">
-                    <DockPanel Margin="0,10,0,0">
-                        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
-                            <Button Click="AddOverride_Click" AutomationProperties.Name="添加覆盖" Style="{DynamicResource AccentButtonStyle}" Height="34" Padding="14,0" Margin="0,0,6,0">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="&#xE710;" Style="{StaticResource IconGlyph}" FontSize="12"/>
-                                    <TextBlock Text="添加覆盖" Margin="6,0,0,0" FontWeight="SemiBold"/>
-                                </StackPanel>
-                            </Button>
-                            <Button Click="EditOverride_Click" AutomationProperties.Name="编辑所选覆盖" Height="34" Margin="0,0,6,0">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="&#xE70F;" Style="{StaticResource IconGlyph}" FontSize="12"/>
-                                    <TextBlock Text="编辑所选" Margin="6,0,0,0"/>
-                                </StackPanel>
-                            </Button>
-                            <Button Click="DeleteOverrides_Click" AutomationProperties.Name="删除所选覆盖" Height="34">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="&#xE74D;" Style="{StaticResource IconGlyph}" FontSize="12"/>
-                                    <TextBlock Text="删除所选" Margin="6,0,0,0"/>
-                                </StackPanel>
-                            </Button>
-                        </StackPanel>
-
-                        <Border Style="{StaticResource CardBorder}" Padding="2">
-                            <Grid>
-                                <DataGrid x:Name="OverrideGrid" Style="{StaticResource FluentDataGrid}"
-                                          MouseDoubleClick="OverrideGrid_MouseDoubleClick">
-                                    <DataGrid.Columns>
-                                        <DataGridTextColumn Header="模型 ID（键）" Binding="{Binding Id}" Width="2*"
-                                                            ElementStyle="{StaticResource MonoCellText}"/>
-                                        <DataGridTextColumn Header="名称" Binding="{Binding Name}" Width="1.1*"
-                                                            ElementStyle="{StaticResource CellText}"/>
-                                        <DataGridTextColumn Header="上下文窗口" Binding="{Binding Context}" Width="Auto"
-                                                            ElementStyle="{StaticResource CellText}"/>
-                                        <DataGridTextColumn Header="最大输出" Binding="{Binding MaxTokens}" Width="Auto"
-                                                            ElementStyle="{StaticResource CellText}"/>
-                                        <DataGridTemplateColumn Header="推理" Width="Auto">
-                                            <DataGridTemplateColumn.CellTemplate>
-                                                <DataTemplate>
-                                                    <Border x:Name="Pill" CornerRadius="9" Padding="8,2" VerticalAlignment="Center"
-                                                            HorizontalAlignment="Left"
-                                                            Background="{DynamicResource SubtleFillColorSecondaryBrush}">
-                                                        <TextBlock x:Name="Txt" Text="{Binding Reasoning}" FontSize="11.5"
-                                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                                    </Border>
-                                                    <DataTemplate.Triggers>
-                                                        <DataTrigger Binding="{Binding Reasoning}" Value="是">
-                                                            <Setter TargetName="Pill" Property="Background" Value="{DynamicResource SystemFillColorSuccessBackgroundBrush}"/>
-                                                            <Setter TargetName="Txt" Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}"/>
-                                                        </DataTrigger>
-                                                    </DataTemplate.Triggers>
-                                                </DataTemplate>
-                                            </DataGridTemplateColumn.CellTemplate>
-                                        </DataGridTemplateColumn>
-                                        <DataGridTemplateColumn Header="输入" Width="Auto">
-                                            <DataGridTemplateColumn.CellTemplate>
-                                                <DataTemplate>
-                                                    <Border CornerRadius="9" Padding="8,2" VerticalAlignment="Center" HorizontalAlignment="Left"
-                                                            Background="{DynamicResource SubtleFillColorSecondaryBrush}">
-                                                        <TextBlock Text="{Binding Inputs}" FontSize="11.5"
-                                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                                    </Border>
-                                                </DataTemplate>
-                                            </DataGridTemplateColumn.CellTemplate>
-                                        </DataGridTemplateColumn>
-                                        <DataGridTextColumn Header="成本 ($/M)" Binding="{Binding Cost}" Width="Auto"
-                                                            ElementStyle="{StaticResource MutedCellText}"/>
-                                    </DataGrid.Columns>
-                                </DataGrid>
-
-                                <StackPanel x:Name="OverrideEmpty" VerticalAlignment="Center" HorizontalAlignment="Center"
-                                            Margin="0,60,0,60" Visibility="Collapsed">
-                                    <Border Width="44" Height="44" CornerRadius="22" Background="{DynamicResource SubtleFillColorSecondaryBrush}" HorizontalAlignment="Center">
-                                        <TextBlock Text="&#xE710;" Style="{StaticResource IconGlyph}" FontSize="18"
-                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                    </Border>
-                                    <TextBlock Text="还没有模型覆盖" Style="{StaticResource EmptyStateTitle}"/>
-                                    <TextBlock Text="内置 provider 的模型参数可在这里按模型 ID 覆盖" Style="{StaticResource EmptyStateHint}"/>
-                                    <TextBlock Text="modelOverrides 只微调已有内置/扩展模型，不新增模型；未知 ID 会被 pi 忽略"
-                                               Style="{StaticResource EmptyStateHint}" Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                               FontSize="11" Margin="0,4,0,0"/>
-                                </StackPanel>
-                            </Grid>
-                        </Border>
-                    </DockPanel>
-                </TabItem>
-            </TabControl>
+            <!-- 未选择 Provider 时的空状态 -->
+            <StackPanel x:Name="RightEmptyPanel" Grid.Row="1" Grid.RowSpan="2" VerticalAlignment="Center" HorizontalAlignment="Center"
+                        Margin="24" Visibility="Collapsed">
+                <Border Width="56" Height="56" CornerRadius="28" Background="{DynamicResource SubtleFillColorSecondaryBrush}" HorizontalAlignment="Center">
+                    <TextBlock Text="&#xE8B7;" Style="{StaticResource IconGlyph}" FontSize="22"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                </Border>
+                <TextBlock x:Name="RightEmptyTitle" Text="未选择 Provider" Style="{StaticResource EmptyStateTitle}" FontSize="16"/>
+                <TextBlock x:Name="RightEmptyHint" Text="在左侧选择一个 Provider 查看或编辑" Style="{StaticResource EmptyStateHint}"
+                           TextWrapping="Wrap" TextAlignment="Center" MaxWidth="360"/>
+                <Button x:Name="RightEmptyNewButton" Click="AddProvider_Click" Style="{DynamicResource AccentButtonStyle}"
+                        Height="36" Padding="16,0" Margin="0,16,0,0" HorizontalAlignment="Center"
+                        AutomationProperties.Name="新建 Provider">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE710;" Style="{StaticResource IconGlyph}" FontSize="12"/>
+                        <TextBlock Text="新建 Provider" Margin="8,0,0,0" FontWeight="SemiBold"/>
+                    </StackPanel>
+                </Button>
+            </StackPanel>
 
             <!-- 底部状态栏 -->
             <Border Grid.Row="3" Padding="24,8" BorderThickness="0,1,0,0"
