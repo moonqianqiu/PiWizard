@@ -25,13 +25,13 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ inputs.tag || github.ref_name }}
           fetch-depth: 0
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
 
@@ -150,7 +150,7 @@ jobs:
           $repo = $env:GITHUB_REPOSITORY
           if ($null -ne $older) {
             $compareUrl = "https://github.com/$repo/compare/v$($older.Version)...$tag"
-            $notes = "$body`n`n**Full Changelog**: [$tag...v$($older.Version)]($compareUrl)"
+            $notes = "$body`n`n**Full Changelog**: [v$($older.Version)...$tag]($compareUrl)"
           }
           else {
             $notes = "$body`n`n**Full Changelog**: https://github.com/$repo/commits/$tag"
