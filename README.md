@@ -23,7 +23,7 @@ PiWizard 是一个基于 **WPF + .NET 10**（内置 Fluent 主题）的 Windows 
 - **自动快照 + 回滚**：保存前自动把旧文件备份到程序目录 `.piwizard-backups/`，保留份数可设置；「快照」窗口可查看历史并一键回滚（回滚前会把当前文件也快照一份 `pre-restore`）。
 - **高级 JSON 抽屉**：`compat`、`thinkingLevelMap`、`inputLimits`、`promptCache`、`samplingParams`、`samplingParamsByThinkingLevel`、`headers` 等嵌套对象用原始 JSON 编辑兜底，留空 = 不写入。
 - **API Key**：支持 pi 的三种写法——明文 / `$ENV_NAME` 环境变量引用 / `!command`。界面默认打码（可点 👁 显示），`$ENV` 与 `!command` 原样保存；**`!command` 永不自动执行**（探测上游时遇到会跳过并提示）。明文 key 会直接保存在 `models.json` 中，界面会给出提醒。
-- **外观**：内置 Fluent 主题，跟随系统 / 浅色 / 深色可切换。
+- **外观**：Fluent 2 风格界面（左侧导航 + 卡片式布局 + 自绘标题栏），主色跟随 Windows 系统强调色；跟随系统 / 浅色 / 深色可切换。
 - **网络**：自带代理设置（留空 = 跟随系统），仅用于上游探测和 models.dev 拉取；**不读取 pi 的 `settings.json`**。
 
 ## 🚀 运行 / 构建
@@ -70,6 +70,8 @@ PiWizard/
 │  ├─ MainWindow.xaml(.cs)        # 主窗口：左 Provider 列表 + 右模型/覆盖表格
 │  ├─ UiRows.cs                   # 表格行展示模型
 │  ├─ Dialogs/                    # Provider / 模型编辑、上游列表、智能填充、快照、设置
+│  ├─ Themes/Styles.xaml          # 统一 Fluent 风格样式（按钮 / 标签页 / 表格 / 列表 / 标题栏）
+│  ├─ Ui/TitleBar.xaml(.cs)       # 自绘窗口标题栏（最小化 / 最大化 / 关闭）
 │  └─ Core/                       # 文档、校验、上游探测、models.dev 匹配、快照、便携设置
 └─ tests/PiWizard.Tests/          # xUnit 单元测试
 ```

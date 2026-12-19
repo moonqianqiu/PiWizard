@@ -14,6 +14,17 @@ public sealed class ProviderRow
     public string Display =>
         (IsBuiltin ? $"{Id}  [内置]" : Id) + $"  ·  {ModelCount} 模型 / {OverrideCount} 覆盖";
 
+    public string Initial
+    {
+        get
+        {
+            var s = Id.Trim();
+            return s.Length == 0 ? "?" : s[..1].ToUpperInvariant();
+        }
+    }
+
+    public string MetaText => $"{ModelCount} 模型 · {OverrideCount} 覆盖";
+
     public override string ToString() => Display;
 }
 
@@ -33,7 +44,8 @@ public sealed class ModelRow
     {
         Node = node;
         Id = overrideKey ?? J.Str(node, "id") ?? "";
-        Name = J.Str(node, "name") ?? "";
+        var name = J.Str(node, "name");
+        Name = string.IsNullOrWhiteSpace(name) ? "—" : name;
         Context = J.Long(node, "contextWindow") is long c ? c.ToString("N0") : "—";
         MaxTokens = J.Long(node, "maxTokens") is long m ? m.ToString("N0") : "—";
 
@@ -52,7 +64,7 @@ public sealed class ModelRow
                 .Where(s => s is not null)
                 .Select(s => s == "image" ? "图片" : s == "text" ? "文本" : s!)
                 .ToList();
-            Inputs = parts.Count == 0 ? "（空）" : string.Join("+", parts);
+            Inputs = parts.Count == 0 ? "（空）" : string.Join(" + ", parts);
         }
 
         var cost = J.Object(node, "cost");

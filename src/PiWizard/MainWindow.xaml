@@ -1,141 +1,505 @@
 <Window x:Class="PiWizard.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="PiWizard" Height="740" Width="1180" MinHeight="560" MinWidth="900"
+        xmlns:ui="clr-namespace:PiWizard.Ui"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        Title="PiWizard" Height="760" Width="1200" MinHeight="600" MinWidth="960"
+        WindowStyle="None" ResizeMode="CanResize"
+        Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
         WindowStartupLocation="CenterScreen"
         FontFamily="Segoe UI Variable Text, Microsoft YaHei UI, Segoe UI" FontSize="13"
+        Foreground="{DynamicResource TextFillColorPrimaryBrush}"
         KeyDown="Window_KeyDown">
-    <DockPanel>
-        <!-- 顶部工具栏 -->
-        <Border DockPanel.Dock="Top" Padding="12,10" BorderThickness="0,0,0,1"
-                BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
-                Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
-            <Grid>
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="36" ResizeBorderThickness="6"
+                            GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
+    </shell:WindowChrome.WindowChrome>
+    <Grid x:Name="ShellRoot" Background="Transparent">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="36"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="288" MinWidth="230"/>
+            <ColumnDefinition Width="1"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- 自绘标题栏 -->
+        <ui:TitleBar Grid.Row="0" Grid.ColumnSpan="3" ShowMinMax="True"
+                     Title="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}"/>
+
+        <!-- ==================== 左侧导航栏 ==================== -->
+        <Grid Grid.Row="1" Grid.Column="0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- 品牌 + 当前文件 + 搜索 -->
+            <StackPanel Margin="16,18,16,0">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Width="38" Height="38" CornerRadius="10" Background="{DynamicResource AccentFillColorDefaultBrush}">
+                        <TextBlock Text="&#xE945;" Style="{StaticResource IconGlyph}" FontSize="18"
+                                   Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}"/>
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="11,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="PiWizard" FontSize="16" FontWeight="SemiBold"/>
+                        <TextBlock Text="pi · models.json 编辑器" FontSize="11"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                    </StackPanel>
+                </Grid>
+
+                <!-- 配置文件卡片，点击切换配置目录 -->
+                <Button Click="PickConfigDir_Click" AutomationProperties.Name="选择配置目录" Margin="0,16,0,0" Padding="0" HorizontalContentAlignment="Stretch"
+                        ToolTip="选择 pi 的 agent 配置目录（包含 models.json）">
+                    <Border Style="{StaticResource CardBorder}" Padding="11,9" CornerRadius="8">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="&#xE8B7;" Style="{StaticResource IconGlyph}" FontSize="15"
+                                       Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                            <StackPanel Grid.Column="1" Margin="9,0,6,0">
+                                <TextBlock x:Name="FileNameText" Text="models.json" FontSize="12" FontWeight="SemiBold"
+                                           TextTrimming="CharacterEllipsis"/>
+                                <TextBlock x:Name="FilePathText" Text="" FontSize="11"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                           TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
+                            </StackPanel>
+                            <TextBlock Grid.Column="2" Text="&#xE76C;" Style="{StaticResource IconGlyph}" FontSize="10"
+                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
+                        </Grid>
+                    </Border>
+                </Button>
+
+                <!-- 搜索 -->
+                <Grid Margin="0,12,0,0">
+                    <TextBox x:Name="ProviderSearch" Padding="31,6,8,6" TextChanged="ProviderSearch_TextChanged"
+                             ToolTip="按 Provider ID 搜索"/>
+                    <TextBlock Text="&#xE721;" Style="{StaticResource IconGlyph}" FontSize="13" Margin="11,0,0,0"
+                               HorizontalAlignment="Left" IsHitTestVisible="False"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                    <TextBlock Text="搜索 Provider" IsHitTestVisible="False" VerticalAlignment="Center" Margin="33,0,0,0"
+                               FontSize="12" Foreground="{DynamicResource TextFillColorTertiaryBrush}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Text, ElementName=ProviderSearch}" Value="">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Grid>
+            </StackPanel>
+
+            <!-- Providers 标题 -->
+            <Grid Grid.Row="1" Margin="20,16,18,6">
+                <TextBlock Text="PROVIDERS" Style="{StaticResource SectionLabel}" VerticalAlignment="Center"/>
+                <TextBlock x:Name="ProviderCountText" HorizontalAlignment="Right" VerticalAlignment="Center"
+                           FontSize="11" Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
+            </Grid>
+
+            <!-- Provider 列表 + 空状态 -->
+            <Grid Grid.Row="2">
+                <ListBox x:Name="ProviderList" Style="{StaticResource FluentListBox}"
+                         ItemContainerStyle="{StaticResource ProviderListItem}"
+                         SelectionChanged="ProviderList_SelectionChanged">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="14"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <!-- 选中指示条 -->
+                                <Border Width="3" Height="22" CornerRadius="1.5" HorizontalAlignment="Left"
+                                        Background="{DynamicResource AccentFillColorDefaultBrush}">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Opacity" Value="0"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                                                    <Setter Property="Opacity" Value="1"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                </Border>
+                                <Grid Grid.Column="1" Margin="4,8,6,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <!-- 首字母头像 -->
+                                    <Border Width="32" Height="32" CornerRadius="8" Background="{DynamicResource SubtleFillColorSecondaryBrush}">
+                                        <TextBlock Text="{Binding Initial}" FontSize="13" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding Id}" FontSize="13" FontWeight="SemiBold"
+                                                       TextTrimming="CharacterEllipsis" MaxWidth="140"/>
+                                            <Border Margin="6,0,0,0" Padding="6,1"
+                                                    Background="{DynamicResource AccentFillColorTertiaryBrush}">
+                                                <Border.Style>
+                                                    <Style TargetType="Border" BasedOn="{StaticResource PillBorder}">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsBuiltin}" Value="True">
+                                                                <Setter Property="Visibility" Value="Visible"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <TextBlock Text="内置" FontSize="10" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                                            </Border>
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding MetaText}" FontSize="11"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                   Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+
+                <StackPanel x:Name="ProviderEmpty" VerticalAlignment="Center" HorizontalAlignment="Center"
+                            Margin="16" Visibility="Collapsed">
+                    <Border Width="44" Height="44" CornerRadius="22" Background="{DynamicResource SubtleFillColorSecondaryBrush}" HorizontalAlignment="Center">
+                        <TextBlock Text="&#xE8B7;" Style="{StaticResource IconGlyph}" FontSize="18"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                    </Border>
+                    <TextBlock x:Name="ProviderEmptyTitle" Text="还没有 Provider" Style="{StaticResource EmptyStateTitle}"/>
+                    <TextBlock x:Name="ProviderEmptyHint" Text="点击下方按钮新建一个" Style="{StaticResource EmptyStateHint}"/>
+                </StackPanel>
+            </Grid>
+
+            <!-- 新建 Provider -->
+            <StackPanel Grid.Row="3" Margin="14,8,14,16">
+                <Button Click="AddProvider_Click" AutomationProperties.Name="新建 Provider" Style="{DynamicResource AccentButtonStyle}"
+                        HorizontalAlignment="Stretch" Height="36" ToolTip="新建 Provider">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                        <TextBlock Text="&#xE710;" Style="{StaticResource IconGlyph}" FontSize="12"/>
+                        <TextBlock Text="新建 Provider" Margin="8,0,0,0" FontWeight="SemiBold"/>
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <!-- 分隔线 -->
+        <Border Grid.Row="1" Grid.Column="1" Background="{DynamicResource DividerStrokeColorDefaultBrush}"/>
+
+        <!-- ==================== 右侧内容区 ==================== -->
+        <Grid Grid.Row="1" Grid.Column="2">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- Provider 头部 -->
+            <Grid Margin="24,18,24,12">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock x:Name="ProviderTitle" Text="未选择 Provider" FontSize="22" FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis" MaxWidth="480" VerticalAlignment="Center"/>
+                        <Border x:Name="BuiltinBadge" Margin="10,2,0,0" Padding="8,2" CornerRadius="9"
+                                Background="{DynamicResource AccentFillColorTertiaryBrush}" Visibility="Collapsed" VerticalAlignment="Center">
+                            <TextBlock Text="内置 Provider" FontSize="11" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                        </Border>
+                    </StackPanel>
 
-                <Button Content="📁 配置目录" Click="PickConfigDir_Click"
-                        ToolTip="选择 pi 的 agent 配置目录（包含 models.json）"/>
-
-                <StackPanel Grid.Column="1" Margin="12,0" VerticalAlignment="Center">
-                    <TextBlock x:Name="FileNameText" Text="models.json" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                    <TextBlock x:Name="FilePathText" FontSize="11" Opacity="0.65" TextTrimming="CharacterEllipsis"/>
+                    <WrapPanel x:Name="SummaryPanel" Margin="0,10,0,0" Orientation="Horizontal">
+                        <Border Style="{StaticResource PillBorder}" Margin="0,0,6,6">
+                            <TextBlock x:Name="SummaryApiText" Style="{StaticResource PillText}"/>
+                        </Border>
+                        <Border Style="{StaticResource PillBorder}" Margin="0,0,6,6">
+                            <TextBlock x:Name="SummaryBaseUrlText" Style="{StaticResource PillText}"
+                                       FontFamily="{StaticResource MonoFont}" FontSize="11.5"/>
+                        </Border>
+                        <Border Style="{StaticResource PillBorder}" Margin="0,0,6,6">
+                            <TextBlock x:Name="SummaryKeyText" Style="{StaticResource PillText}"/>
+                        </Border>
+                    </WrapPanel>
+                    <TextBlock x:Name="ProviderHint" TextWrapping="Wrap" Margin="0,8,0,0"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                 </StackPanel>
 
-                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock x:Name="DirtyText" Text="● 未保存" VerticalAlignment="Center" Margin="0,0,10,0"
-                               Foreground="{DynamicResource SystemFillColorCautionBrush}" Visibility="Collapsed"/>
-                    <Button Content="💾 保存" Click="Save_Click" Margin="0,0,6,0" ToolTip="校验后保存（Ctrl+S），保存前自动快照"/>
-                    <Button Content="🕘 快照" Click="Snapshots_Click" Margin="0,0,6,0" ToolTip="查看历史快照并一键回滚"/>
-                    <Button Content="⚙ 设置" Click="Settings_Click"/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top" Margin="12,2,0,0">
+                    <Border x:Name="DirtyText" Visibility="Collapsed" Margin="0,0,10,0" VerticalAlignment="Center"
+                            Background="{DynamicResource SystemFillColorCautionBackgroundBrush}" CornerRadius="10" Padding="10,4">
+                        <TextBlock Text="● 未保存" FontSize="12" Foreground="{DynamicResource SystemFillColorCautionBrush}"/>
+                    </Border>
+                    <Button Click="EditProvider_Click" AutomationProperties.Name="编辑 Provider" Height="34" Margin="0,0,6,0" ToolTip="编辑 Provider 设置">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE70F;" Style="{StaticResource IconGlyph}" FontSize="12"/>
+                            <TextBlock Text="编辑" Margin="6,0,0,0"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Click="DeleteProvider_Click" AutomationProperties.Name="删除 Provider" Height="34" Margin="0,0,6,0" ToolTip="删除 Provider"
+                            Foreground="{DynamicResource SystemFillColorCriticalBrush}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE74D;" Style="{StaticResource IconGlyph}" FontSize="12"/>
+                            <TextBlock Text="删除" Margin="6,0,0,0"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Click="Snapshots_Click" AutomationProperties.Name="快照与回滚" Height="34" Margin="0,0,6,0" ToolTip="查看历史快照并一键回滚">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE81C;" Style="{StaticResource IconGlyph}" FontSize="13"/>
+                            <TextBlock Text="快照" Margin="6,0,0,0"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Click="Save_Click" AutomationProperties.Name="保存" Style="{DynamicResource AccentButtonStyle}" Height="34" Padding="14,0"
+                            ToolTip="校验后保存（Ctrl+S），保存前自动快照">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE74E;" Style="{StaticResource IconGlyph}" FontSize="12"/>
+                            <TextBlock Text="保存" Margin="6,0,0,0" FontWeight="SemiBold"/>
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
             </Grid>
-        </Border>
 
-        <!-- 底部状态栏 -->
-        <Border DockPanel.Dock="Bottom" Padding="12,6" BorderThickness="0,1,0,0"
-                BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
-            <TextBlock x:Name="StatusText" FontSize="12" Opacity="0.75" Text="就绪" TextTrimming="CharacterEllipsis"/>
-        </Border>
-
-        <Grid>
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="270" MinWidth="180"/>
-                <ColumnDefinition Width="4"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
-
-            <!-- 左侧 Provider 列表 -->
-            <DockPanel Grid.Column="0">
-                <TextBlock DockPanel.Dock="Top" Text="Providers" FontWeight="SemiBold" Margin="14,12,14,6"/>
-                <Border DockPanel.Dock="Bottom" Padding="10,8" BorderThickness="0,1,0,0"
-                        BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
-                    <Button Content="＋ 新建 Provider" Click="AddProvider_Click" HorizontalAlignment="Stretch"/>
+            <!-- 统计卡片 -->
+            <UniformGrid Grid.Row="1" Columns="4" Margin="24,0,24,16">
+                <Border Style="{StaticResource CardBorder}" Padding="14,10" Margin="0,0,10,0">
+                    <StackPanel>
+                        <TextBlock Text="模型" Style="{StaticResource SectionLabel}" FontWeight="Normal" FontSize="12"/>
+                        <TextBlock x:Name="StatModels" Text="0" FontSize="20" FontWeight="SemiBold" Margin="0,3,0,0"/>
+                    </StackPanel>
                 </Border>
-                <ListBox x:Name="ProviderList" BorderThickness="0" Padding="4,0"
-                         SelectionChanged="ProviderList_SelectionChanged" DisplayMemberPath="Display"/>
-            </DockPanel>
-
-            <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="Transparent"/>
-
-            <!-- 右侧内容 -->
-            <DockPanel Grid.Column="2">
-                <!-- Provider 信息卡 -->
-                <Border DockPanel.Dock="Top" Margin="14,12,14,8" Padding="14,10" CornerRadius="6" BorderThickness="1"
-                        BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
-                        Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <StackPanel>
-                            <TextBlock x:Name="ProviderTitle" FontSize="16" FontWeight="SemiBold" Text="未选择 Provider"/>
-                            <TextBlock x:Name="ProviderSummary" Margin="0,4,0,0" Opacity="0.8" TextWrapping="Wrap" Text=""/>
-                        </StackPanel>
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Button Content="编辑 Provider 设置…" Click="EditProvider_Click" Margin="0,0,6,0"/>
-                            <Button Content="删除" Click="DeleteProvider_Click"/>
-                        </StackPanel>
-                    </Grid>
+                <Border Style="{StaticResource CardBorder}" Padding="14,10" Margin="0,0,10,0">
+                    <StackPanel>
+                        <TextBlock Text="内置模型覆盖" Style="{StaticResource SectionLabel}" FontWeight="Normal" FontSize="12"/>
+                        <TextBlock x:Name="StatOverrides" Text="0" FontSize="20" FontWeight="SemiBold" Margin="0,3,0,0"/>
+                    </StackPanel>
                 </Border>
+                <Border Style="{StaticResource CardBorder}" Padding="14,10" Margin="0,0,10,0">
+                    <StackPanel>
+                        <TextBlock Text="API 类型" Style="{StaticResource SectionLabel}" FontWeight="Normal" FontSize="12"/>
+                        <TextBlock x:Name="StatApi" Text="—" FontSize="15" FontWeight="SemiBold" Margin="0,7,0,0"
+                                   TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource CardBorder}" Padding="14,10">
+                    <StackPanel>
+                        <TextBlock Text="API Key" Style="{StaticResource SectionLabel}" FontWeight="Normal" FontSize="12"/>
+                        <TextBlock x:Name="StatKey" Text="—" FontSize="15" FontWeight="SemiBold" Margin="0,7,0,0"
+                                   TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
 
-                <TabControl x:Name="RightTabs" Margin="14,0,14,10">
-                    <TabItem Header="模型">
-                        <DockPanel Margin="0,8,0,0">
-                            <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-                                <Button Content="＋ 添加模型" Click="AddModel_Click" Margin="0,0,6,0"/>
-                                <Button Content="⬇ 从上游获取" Click="FetchUpstream_Click" Margin="0,0,6,0"
-                                        ToolTip="拉取上游模型列表，勾选批量加入；并标出已配置但上游没有的模型"/>
-                                <Button Content="⚡ 智能填充" Click="SmartFill_Click" Margin="0,0,6,0"
-                                        ToolTip="先试上游元数据，缺的再从 models.dev 候选里选（只补空白字段，可勾选强制覆盖）"/>
-                                <Button Content="删除所选" Click="DeleteModels_Click"/>
-                            </WrapPanel>
-                            <DataGrid x:Name="ModelGrid" AutoGenerateColumns="False" IsReadOnly="True"
-                                      SelectionMode="Extended" SelectionUnit="FullRow" CanUserAddRows="False"
-                                      HeadersVisibility="Column" GridLinesVisibility="Horizontal"
-                                      MouseDoubleClick="ModelGrid_MouseDoubleClick">
-                                <DataGrid.Columns>
-                                    <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="2.2*"/>
-                                    <DataGridTextColumn Header="名称" Binding="{Binding Name}" Width="1.4*"/>
-                                    <DataGridTextColumn Header="上下文窗口" Binding="{Binding Context}" Width="Auto"/>
-                                    <DataGridTextColumn Header="最大输出" Binding="{Binding MaxTokens}" Width="Auto"/>
-                                    <DataGridTextColumn Header="推理" Binding="{Binding Reasoning}" Width="Auto"/>
-                                    <DataGridTextColumn Header="输入" Binding="{Binding Inputs}" Width="Auto"/>
-                                    <DataGridTextColumn Header="成本 入/出 (USD/M)" Binding="{Binding Cost}" Width="Auto"/>
-                                </DataGrid.Columns>
-                            </DataGrid>
-                        </DockPanel>
-                    </TabItem>
+            <!-- 内容 Tabs -->
+            <TabControl x:Name="RightTabs" Grid.Row="2" Margin="24,0,24,0" Style="{StaticResource FluentTabControl}">
+                <TabItem Header="模型" Style="{StaticResource FluentTabItem}">
+                    <DockPanel Margin="0,10,0,0">
+                        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
+                            <Button Click="AddModel_Click" AutomationProperties.Name="添加模型" Style="{DynamicResource AccentButtonStyle}" Height="34" Padding="14,0" Margin="0,0,6,0">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE710;" Style="{StaticResource IconGlyph}" FontSize="12"/>
+                                    <TextBlock Text="添加模型" Margin="6,0,0,0" FontWeight="SemiBold"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Click="FetchUpstream_Click" AutomationProperties.Name="从上游获取" Height="34" Margin="0,0,6,0"
+                                    ToolTip="拉取上游模型列表，勾选批量加入；并标出已配置但上游没有的模型">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE896;" Style="{StaticResource IconGlyph}" FontSize="13"/>
+                                    <TextBlock Text="从上游获取" Margin="6,0,0,0"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Click="SmartFill_Click" AutomationProperties.Name="智能填充" Height="34" Margin="0,0,6,0"
+                                    ToolTip="先试上游元数据，缺的再从 models.dev 候选里选（只补空白字段，可勾选强制覆盖）">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE945;" Style="{StaticResource IconGlyph}" FontSize="13"/>
+                                    <TextBlock Text="智能填充" Margin="6,0,0,0"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Click="DeleteModels_Click" AutomationProperties.Name="删除所选模型" Height="34" ToolTip="删除所选模型">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE74D;" Style="{StaticResource IconGlyph}" FontSize="12"/>
+                                    <TextBlock Text="删除所选" Margin="6,0,0,0"/>
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
 
-                    <TabItem Header="内置模型覆盖 (modelOverrides)">
-                        <DockPanel Margin="0,8,0,0">
-                            <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-                                <Button Content="＋ 添加覆盖" Click="AddOverride_Click" Margin="0,0,6,0"/>
-                                <Button Content="编辑所选" Click="EditOverride_Click" Margin="0,0,6,0"/>
-                                <Button Content="删除所选" Click="DeleteOverrides_Click"/>
-                            </WrapPanel>
-                            <DataGrid x:Name="OverrideGrid" AutoGenerateColumns="False" IsReadOnly="True"
-                                      SelectionMode="Extended" SelectionUnit="FullRow" CanUserAddRows="False"
-                                      HeadersVisibility="Column" GridLinesVisibility="Horizontal"
-                                      MouseDoubleClick="OverrideGrid_MouseDoubleClick">
-                                <DataGrid.Columns>
-                                    <DataGridTextColumn Header="模型 ID（键）" Binding="{Binding Id}" Width="2.2*"/>
-                                    <DataGridTextColumn Header="名称" Binding="{Binding Name}" Width="1.4*"/>
-                                    <DataGridTextColumn Header="上下文窗口" Binding="{Binding Context}" Width="Auto"/>
-                                    <DataGridTextColumn Header="最大输出" Binding="{Binding MaxTokens}" Width="Auto"/>
-                                    <DataGridTextColumn Header="推理" Binding="{Binding Reasoning}" Width="Auto"/>
-                                    <DataGridTextColumn Header="输入" Binding="{Binding Inputs}" Width="Auto"/>
-                                    <DataGridTextColumn Header="成本 入/出 (USD/M)" Binding="{Binding Cost}" Width="Auto"/>
-                                </DataGrid.Columns>
-                            </DataGrid>
-                        </DockPanel>
-                    </TabItem>
-                </TabControl>
-            </DockPanel>
+                        <Border Style="{StaticResource CardBorder}" Padding="2">
+                            <Grid>
+                                <DataGrid x:Name="ModelGrid" Style="{StaticResource FluentDataGrid}"
+                                          MouseDoubleClick="ModelGrid_MouseDoubleClick">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="2*"
+                                                            ElementStyle="{StaticResource MonoCellText}"/>
+                                        <DataGridTextColumn Header="名称" Binding="{Binding Name}" Width="1.1*"
+                                                            ElementStyle="{StaticResource CellText}"/>
+                                        <DataGridTextColumn Header="上下文窗口" Binding="{Binding Context}" Width="Auto"
+                                                            ElementStyle="{StaticResource CellText}"/>
+                                        <DataGridTextColumn Header="最大输出" Binding="{Binding MaxTokens}" Width="Auto"
+                                                            ElementStyle="{StaticResource CellText}"/>
+                                        <DataGridTemplateColumn Header="推理" Width="Auto">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <Border x:Name="Pill" CornerRadius="9" Padding="8,2" VerticalAlignment="Center"
+                                                            HorizontalAlignment="Left"
+                                                            Background="{DynamicResource SubtleFillColorSecondaryBrush}">
+                                                        <TextBlock x:Name="Txt" Text="{Binding Reasoning}" FontSize="11.5"
+                                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                                    </Border>
+                                                    <DataTemplate.Triggers>
+                                                        <DataTrigger Binding="{Binding Reasoning}" Value="是">
+                                                            <Setter TargetName="Pill" Property="Background" Value="{DynamicResource SystemFillColorSuccessBackgroundBrush}"/>
+                                                            <Setter TargetName="Txt" Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}"/>
+                                                        </DataTrigger>
+                                                    </DataTemplate.Triggers>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                        <DataGridTemplateColumn Header="输入" Width="Auto">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <Border CornerRadius="9" Padding="8,2" VerticalAlignment="Center" HorizontalAlignment="Left"
+                                                            Background="{DynamicResource SubtleFillColorSecondaryBrush}">
+                                                        <TextBlock Text="{Binding Inputs}" FontSize="11.5"
+                                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                        <DataGridTextColumn Header="成本 ($/M)" Binding="{Binding Cost}" Width="Auto"
+                                                            ElementStyle="{StaticResource MutedCellText}"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+
+                                <StackPanel x:Name="ModelEmpty" VerticalAlignment="Center" HorizontalAlignment="Center"
+                                            Margin="0,60,0,60" Visibility="Collapsed">
+                                    <Border Width="44" Height="44" CornerRadius="22" Background="{DynamicResource SubtleFillColorSecondaryBrush}" HorizontalAlignment="Center">
+                                        <TextBlock Text="&#xE710;" Style="{StaticResource IconGlyph}" FontSize="18"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                    </Border>
+                                    <TextBlock Text="还没有模型" Style="{StaticResource EmptyStateTitle}"/>
+                                    <TextBlock Text="点击「添加模型」，或从上游批量获取" Style="{StaticResource EmptyStateHint}"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </DockPanel>
+                </TabItem>
+
+                <TabItem Header="内置模型覆盖" Style="{StaticResource FluentTabItem}">
+                    <DockPanel Margin="0,10,0,0">
+                        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
+                            <Button Click="AddOverride_Click" AutomationProperties.Name="添加覆盖" Style="{DynamicResource AccentButtonStyle}" Height="34" Padding="14,0" Margin="0,0,6,0">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE710;" Style="{StaticResource IconGlyph}" FontSize="12"/>
+                                    <TextBlock Text="添加覆盖" Margin="6,0,0,0" FontWeight="SemiBold"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Click="EditOverride_Click" AutomationProperties.Name="编辑所选覆盖" Height="34" Margin="0,0,6,0">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE70F;" Style="{StaticResource IconGlyph}" FontSize="12"/>
+                                    <TextBlock Text="编辑所选" Margin="6,0,0,0"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Click="DeleteOverrides_Click" AutomationProperties.Name="删除所选覆盖" Height="34">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE74D;" Style="{StaticResource IconGlyph}" FontSize="12"/>
+                                    <TextBlock Text="删除所选" Margin="6,0,0,0"/>
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+
+                        <Border Style="{StaticResource CardBorder}" Padding="2">
+                            <Grid>
+                                <DataGrid x:Name="OverrideGrid" Style="{StaticResource FluentDataGrid}"
+                                          MouseDoubleClick="OverrideGrid_MouseDoubleClick">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="模型 ID（键）" Binding="{Binding Id}" Width="2*"
+                                                            ElementStyle="{StaticResource MonoCellText}"/>
+                                        <DataGridTextColumn Header="名称" Binding="{Binding Name}" Width="1.1*"
+                                                            ElementStyle="{StaticResource CellText}"/>
+                                        <DataGridTextColumn Header="上下文窗口" Binding="{Binding Context}" Width="Auto"
+                                                            ElementStyle="{StaticResource CellText}"/>
+                                        <DataGridTextColumn Header="最大输出" Binding="{Binding MaxTokens}" Width="Auto"
+                                                            ElementStyle="{StaticResource CellText}"/>
+                                        <DataGridTemplateColumn Header="推理" Width="Auto">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <Border x:Name="Pill" CornerRadius="9" Padding="8,2" VerticalAlignment="Center"
+                                                            HorizontalAlignment="Left"
+                                                            Background="{DynamicResource SubtleFillColorSecondaryBrush}">
+                                                        <TextBlock x:Name="Txt" Text="{Binding Reasoning}" FontSize="11.5"
+                                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                                    </Border>
+                                                    <DataTemplate.Triggers>
+                                                        <DataTrigger Binding="{Binding Reasoning}" Value="是">
+                                                            <Setter TargetName="Pill" Property="Background" Value="{DynamicResource SystemFillColorSuccessBackgroundBrush}"/>
+                                                            <Setter TargetName="Txt" Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}"/>
+                                                        </DataTrigger>
+                                                    </DataTemplate.Triggers>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                        <DataGridTemplateColumn Header="输入" Width="Auto">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <Border CornerRadius="9" Padding="8,2" VerticalAlignment="Center" HorizontalAlignment="Left"
+                                                            Background="{DynamicResource SubtleFillColorSecondaryBrush}">
+                                                        <TextBlock Text="{Binding Inputs}" FontSize="11.5"
+                                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                        <DataGridTextColumn Header="成本 ($/M)" Binding="{Binding Cost}" Width="Auto"
+                                                            ElementStyle="{StaticResource MutedCellText}"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+
+                                <StackPanel x:Name="OverrideEmpty" VerticalAlignment="Center" HorizontalAlignment="Center"
+                                            Margin="0,60,0,60" Visibility="Collapsed">
+                                    <Border Width="44" Height="44" CornerRadius="22" Background="{DynamicResource SubtleFillColorSecondaryBrush}" HorizontalAlignment="Center">
+                                        <TextBlock Text="&#xE710;" Style="{StaticResource IconGlyph}" FontSize="18"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                    </Border>
+                                    <TextBlock Text="还没有模型覆盖" Style="{StaticResource EmptyStateTitle}"/>
+                                    <TextBlock Text="内置 provider 的模型参数可在这里按模型 ID 覆盖" Style="{StaticResource EmptyStateHint}"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </DockPanel>
+                </TabItem>
+            </TabControl>
+
+            <!-- 底部状态栏 -->
+            <Border Grid.Row="3" Padding="24,8" BorderThickness="0,1,0,0"
+                    BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
+                <Grid>
+                    <TextBlock x:Name="StatusText" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               TextTrimming="CharacterEllipsis" Margin="0,0,230,0" VerticalAlignment="Center"/>
+                    <TextBlock HorizontalAlignment="Right" FontSize="12" VerticalAlignment="Center"
+                               Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                               Text="Ctrl+S 保存 · 双击行编辑"/>
+                </Grid>
+            </Border>
         </Grid>
-    </DockPanel>
+    </Grid>
 </Window>

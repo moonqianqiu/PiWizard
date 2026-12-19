@@ -1,8 +1,10 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.IO;
 using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Input;
 using Microsoft.Win32;
 using PiWizard.Core;
@@ -22,6 +24,8 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<ProviderRow> _providerRows = new();
     private readonly ObservableCollection<ModelRow> _modelRows = new();
     private readonly ObservableCollection<ModelRow> _overrideRows = new();
+    private readonly ICollectionView _providerView;
+    private string _providerFilter = "";
 
     private SnapshotManager Snapshots => new(AppPaths.SnapshotDir);
 
@@ -34,7 +38,10 @@ public partial class MainWindow : Window
         if (Width > workArea.Width - 20) Width = Math.Max(MinWidth, workArea.Width - 20);
         if (Height > workArea.Height - 20) Height = Math.Max(MinHeight, workArea.Height - 20);
 
-        ProviderList.ItemsSource = _providerRows;
+        _providerView = CollectionViewSource.GetDefaultView(_providerRows);
+        _providerView.Filter = o => o is ProviderRow r &&
+            (_providerFilter.Length == 0 || r.Id.Contains(_providerFilter, StringComparison.OrdinalIgnoreCase));
+        ProviderList.ItemsSource = _providerView;
         ModelGrid.ItemsSource = _modelRows;
         OverrideGrid.ItemsSource = _overrideRows;
         Loaded += MainWindow_Loaded;
@@ -147,17 +154,50 @@ public partial class MainWindow : Window
             }
         }
         _suppressSelection = false;
+        ProviderCountText.Text = _providerRows.Count.ToString();
 
         if (_providerRows.Count == 0)
         {
             ProviderList.SelectedItem = null;
             RefreshDetail();
+            UpdateProviderEmptyState();
             return;
         }
 
         var target = _providerRows.FirstOrDefault(p => p.Id == prev) ?? _providerRows[0];
+        if (!_providerView.Contains(target))
+            target = _providerView.Cast<ProviderRow>().FirstOrDefault()!;
         ProviderList.SelectedItem = target;
         RefreshDetail();
+        UpdateProviderEmptyState();
+    }
+
+    private void ProviderSearch_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (!IsInitialized) return;
+        _providerFilter = ProviderSearch.Text.Trim();
+        _providerView.Refresh();
+        UpdateProviderEmptyState();
+
+        var current = ProviderList.SelectedItem as ProviderRow;
+        if (current is null || !_providerView.Contains(current))
+            ProviderList.SelectedItem = _providerView.Cast<ProviderRow>().FirstOrDefault();
+        RefreshDetail();
+    }
+
+    private void UpdateProviderEmptyState()
+    {
+        ProviderEmpty.Visibility = _providerView.IsEmpty ? Visibility.Visible : Visibility.Collapsed;
+        if (_providerRows.Count == 0)
+        {
+            ProviderEmptyTitle.Text = "还没有 Provider";
+            ProviderEmptyHint.Text = "点击下方按钮新建一个";
+        }
+        else
+        {
+            ProviderEmptyTitle.Text = "没有匹配的 Provider";
+            ProviderEmptyHint.Text = "换个关键词试试";
+        }
     }
 
     private string? CurrentProviderId => (ProviderList.SelectedItem as ProviderRow)?.Id;
@@ -182,19 +222,44 @@ public partial class MainWindow : Window
         if (pid is null || prov is null)
         {
             ProviderTitle.Text = "未选择 Provider";
-            ProviderSummary.Text = _doc is null ? "" : "点击左下角「新建 Provider」开始添加。";
+            BuiltinBadge.Visibility = Visibility.Collapsed;
+            SummaryPanel.Visibility = Visibility.Collapsed;
+            ProviderHint.Text = _doc is null ? "" : _providerRows.Count == 0
+                ? "在左侧点击「新建 Provider」开始添加。"
+                : "在左侧选择一个 Provider 查看或编辑。";
+            ProviderHint.Visibility = ProviderHint.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+            StatModels.Text = "0";
+            StatOverrides.Text = "0";
+            StatApi.Text = "—";
+            StatKey.Text = "—";
+            StatApi.ToolTip = null;
+            StatKey.ToolTip = null;
+            UpdateEmptyStates();
             UpdateChrome();
             return;
         }
 
-        ProviderTitle.Text = BuiltinProviders.IsBuiltin(pid) ? $"{pid}   [内置]" : pid;
+        ProviderTitle.Text = pid;
+        ProviderHint.Visibility = Visibility.Collapsed;
+        SummaryPanel.Visibility = Visibility.Visible;
+        BuiltinBadge.Visibility = BuiltinProviders.IsBuiltin(pid) ? Visibility.Visible : Visibility.Collapsed;
 
         var api = J.Str(prov, "api") ?? "未设置";
         var baseUrl = J.Str(prov, "baseUrl") ?? "默认";
         var key = SecretResolver.Describe(J.Str(prov, "apiKey"));
         var mc = (prov["models"] as JsonArray)?.Count ?? 0;
         var oc = (prov["modelOverrides"] as JsonObject)?.Count ?? 0;
-        ProviderSummary.Text = $"api: {api}   ·   baseUrl: {baseUrl}   ·   apiKey: {key}   ·   模型 {mc} 个   ·   覆盖 {oc} 个";
+
+        SummaryApiText.Text = "api · " + api;
+        SummaryBaseUrlText.Text = "baseUrl · " + baseUrl;
+        SummaryKeyText.Text = "key · " + key;
+        SummaryBaseUrlText.ToolTip = baseUrl;
+        StatModels.Text = mc.ToString();
+        StatOverrides.Text = oc.ToString();
+        StatApi.Text = api;
+        StatApi.ToolTip = "api: " + api;
+        StatKey.Text = key;
+        StatKey.ToolTip = "apiKey: " + key;
 
         if (prov["models"] is JsonArray arr)
             foreach (var n in arr)
@@ -204,16 +269,26 @@ public partial class MainWindow : Window
             foreach (var (k, v) in ov)
                 if (v is JsonObject mo) _overrideRows.Add(new ModelRow(mo, k));
 
+        UpdateEmptyStates();
         UpdateChrome();
+    }
+
+    private void UpdateEmptyStates()
+    {
+        ModelGrid.Visibility = _modelRows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ModelEmpty.Visibility = _modelRows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        OverrideGrid.Visibility = _overrideRows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        OverrideEmpty.Visibility = _overrideRows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void UpdateChrome()
     {
         DirtyText.Visibility = _dirty ? Visibility.Visible : Visibility.Collapsed;
-        FileNameText.Text = string.IsNullOrEmpty(_configDir)
-            ? AppPaths.ModelsFileName
+        FileNameText.Text = AppPaths.ModelsFileName;
+        FilePathText.Text = string.IsNullOrEmpty(_configDir) ? "未选择配置目录" : _configDir;
+        FilePathText.ToolTip = string.IsNullOrEmpty(_configDir)
+            ? null
             : Path.Combine(_configDir, AppPaths.ModelsFileName);
-        FilePathText.Text = _configDir;
         Title = (_dirty ? "● " : "") + "PiWizard — " + FilePathText.Text;
     }
 
