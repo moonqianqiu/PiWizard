@@ -53,21 +53,32 @@ public partial class MainWindow : Window
         _settings = AppSettings.Load();
         App.ApplyTheme(_settings.Theme);
 
-        var startDir = !string.IsNullOrWhiteSpace(_settings.ConfigDirectory)
-            ? _settings.ConfigDirectory!
-            : AppPaths.DefaultPiAgentDir;
+        var outcome = ModelsWorkspace.ResolveStartup(_settings.ConfigDirectory, AppPaths.DefaultPiAgentDir);
+        _configDir = outcome.ConfigDir;
+        _filePath = outcome.FilePath;
+        _doc = outcome.Document;
+        _dirty = false;
 
-        if (File.Exists(Path.Combine(startDir, AppPaths.ModelsFileName)) && TryLoadDir(startDir))
+        if (outcome.State == ModelsLoadState.Loaded)
         {
+            _settings.ConfigDirectory = outcome.ConfigDir;
+            _settings.Save();
+            RefreshAll();
             SetStatus($"已加载：{_filePath}");
             return;
         }
 
+        if (outcome.State == ModelsLoadState.Failed)
+        {
+            RefreshAll();
+            SetStatus($"加载失败：{outcome.Error}（请修复 models.json 或重新选择配置目录）");
+            MessageDialog.Show(this,
+                "models.json 加载失败：\n\n" + outcome.Error + "\n\n为避免覆盖原文件，已停止加载；请修复文件或重新选择配置目录。",
+                "加载失败", MessageKind.Error);
+            return;
+        }
+
         // 目标目录还没有 models.json：给一个空白文档（点保存后才真正写入）
-        _configDir = Directory.Exists(startDir) ? startDir : AppPaths.DefaultPiAgentDir;
-        _filePath = Path.Combine(_configDir, AppPaths.ModelsFileName);
-        _doc = ModelsDocument.CreateEmpty();
-        _dirty = false;
         RefreshAll();
         SetStatus(Directory.Exists(_configDir)
             ? "该目录下还没有 models.json，已新建空白文档（点击「保存」后写入）"
@@ -76,29 +87,29 @@ public partial class MainWindow : Window
 
     private bool TryLoadDir(string dir, bool createIfMissing = false)
     {
-        var path = Path.Combine(dir, AppPaths.ModelsFileName);
-        if (!File.Exists(path))
+        var outcome = ModelsWorkspace.LoadDirectory(dir);
+        if (outcome.State == ModelsLoadState.Failed)
+        {
+            SetStatus($"加载失败：{outcome.Error}");
+            MessageDialog.Show(this,
+                "models.json 加载失败：\n\n" + outcome.Error + "\n\n为避免覆盖原文件，未加载该文件。",
+                "加载失败", MessageKind.Error);
+            return false;
+        }
+
+        if (outcome.State == ModelsLoadState.Missing)
         {
             if (!createIfMissing) return false;
             _doc = ModelsDocument.CreateEmpty();
-            _dirty = false;
         }
         else
         {
-            try
-            {
-                _doc = ModelsDocument.Load(path);
-                _dirty = false;
-            }
-            catch (Exception ex)
-            {
-                MessageDialog.Show(this, ex.Message, "加载失败", MessageKind.Error);
-                return false;
-            }
+            _doc = outcome.Document;
         }
 
         _configDir = dir;
-        _filePath = path;
+        _filePath = outcome.FilePath;
+        _dirty = false;
         _settings.ConfigDirectory = dir;
         _settings.Save();
         RefreshAll();
@@ -185,7 +196,12 @@ public partial class MainWindow : Window
     private void UpdateProviderEmptyState()
     {
         ProviderEmpty.Visibility = _providerView.IsEmpty ? Visibility.Visible : Visibility.Collapsed;
-        if (_providerRows.Count == 0)
+        if (_doc is null)
+        {
+            ProviderEmptyTitle.Text = "配置加载失败";
+            ProviderEmptyHint.Text = "请修复 models.json 或重新选择目录";
+        }
+        else if (_providerRows.Count == 0)
         {
             ProviderEmptyTitle.Text = "还没有 Provider";
             ProviderEmptyHint.Text = "点击下方按钮新建一个";
@@ -224,7 +240,15 @@ public partial class MainWindow : Window
             RightEmptyPanel.Visibility = Visibility.Visible;
 
             var hasAny = _providerRows.Count > 0;
-            if (!hasAny)
+            if (_doc is null)
+            {
+                RightEmptyGlyph.Text = "\uE783";
+                RightEmptyBadge.SetResourceReference(Border.BackgroundProperty, "SystemFillColorCriticalBackgroundBrush");
+                RightEmptyGlyph.SetResourceReference(TextBlock.ForegroundProperty, "SystemFillColorCriticalBrush");
+                RightEmptyTitle.Text = "配置加载失败";
+                RightEmptyHint.Text = "无法读取 models.json，请修复文件或重新选择配置目录";
+            }
+            else if (!hasAny)
             {
                 // 欢迎引导：不重复放“新建 Provider”按钮，统一指向左下角主按钮
                 RightEmptyGlyph.Text = "\uE945";
@@ -355,7 +379,11 @@ public partial class MainWindow : Window
 
     private bool TrySave()
     {
-        if (_doc is null) return false;
+        if (_doc is null)
+        {
+            SetStatus("无法保存：models.json 加载失败，请修复文件或重新选择配置目录");
+            return false;
+        }
 
         var issues = ModelsValidator.Validate(_doc.Root);
         var errors = issues.Where(i => i.IsError).ToList();
@@ -444,7 +472,12 @@ public partial class MainWindow : Window
 
     private void AddProvider_Click(object sender, RoutedEventArgs e)
     {
-        if (_doc is null) return;
+        if (_doc is null)
+        {
+            MessageDialog.Show(this, "当前没有加载有效的配置文档，无法新建 Provider。\n请修复 models.json 或重新选择配置目录。",
+                "无法编辑", MessageKind.Info);
+            return;
+        }
         var dlg = new ProviderEditDialog(null, null, _doc.Providers.Select(kv => kv.Key)) { Owner = this };
         if (dlg.ShowDialog() != true || dlg.ResultProvider is null) return;
 
