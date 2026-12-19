@@ -77,15 +77,23 @@ public sealed class ModelsDocument
 
     public string Serialize() => Root.ToJsonString(WriteOptions);
 
-    /// <summary>原子写入：先写同目录临时文件，再替换目标。</summary>
+    /// <summary>原子写入：先写同目录临时文件，再替换目标；失败时清理临时文件。</summary>
     public void Save(string path)
     {
-        var dir = Path.GetDirectoryName(path)!;
-        Directory.CreateDirectory(dir);
+        var dir = Path.GetDirectoryName(path);
+        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
         var utf8NoBom = new UTF8Encoding(false);
-        var tmp = Path.Combine(dir, "." + Path.GetFileName(path) + ".tmp");
-        File.WriteAllText(tmp, Serialize() + "\n", utf8NoBom);
-        File.Move(tmp, path, overwrite: true);
+        var tmp = Path.Combine(dir ?? "", "." + Path.GetFileName(path) + ".tmp");
+        try
+        {
+            File.WriteAllText(tmp, Serialize() + "\n", utf8NoBom);
+            File.Move(tmp, path, overwrite: true);
+        }
+        catch
+        {
+            try { if (File.Exists(tmp)) File.Delete(tmp); } catch { /* 清理失败不掩盖原始异常 */ }
+            throw;
+        }
     }
 
     /// <summary>重命名 provider 的 key，同时保持原有顺序。</summary>

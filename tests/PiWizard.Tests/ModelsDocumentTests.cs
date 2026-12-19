@@ -116,6 +116,20 @@ public class ModelsDocumentTests : IDisposable
     }
 
     [Fact]
+    public void Save_cleans_up_temp_file_when_replace_fails()
+    {
+        var doc = ModelsDocument.CreateEmpty();
+        // 目标路径已存在同名目录，写入临时文件后替换目标必然失败
+        var target = Path.Combine(_dir, "blocked", "models.json");
+        Directory.CreateDirectory(target);
+
+        Assert.ThrowsAny<Exception>(() => doc.Save(target));
+
+        var tmp = Path.Combine(Path.GetDirectoryName(target)!, ".models.json.tmp");
+        Assert.False(File.Exists(tmp));
+    }
+
+    [Fact]
     public void Load_invalid_root_throws()
     {
         var path = Path.Combine(_dir, "bad.json");

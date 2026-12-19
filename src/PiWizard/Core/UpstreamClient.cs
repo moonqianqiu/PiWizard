@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Net.Http.Headers;
 using System.Text.Json.Nodes;
 
@@ -319,22 +318,9 @@ public static class UpstreamClient
         return s.Length <= 200 ? s : s[..200] + "…";
     }
 
-    private static decimal? Num(JsonNode? node)
-    {
-        if (node is not JsonValue v) return null;
-        if (v.TryGetValue<decimal>(out var d)) return d;
-        if (v.TryGetValue<double>(out var dbl)) return (decimal)dbl;
-        if (v.TryGetValue<long>(out var l)) return l;
-        if (v.TryGetValue<string>(out var s) &&
-            decimal.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var p)) return p;
-        return null;
-    }
+    private static decimal? Num(JsonNode? node) => J.ToDecimal(node);
 
-    private static long? ToLong(JsonNode? node)
-    {
-        var d = Num(node);
-        return d is null ? null : (long)d.Value;
-    }
+    private static long? ToLong(JsonNode? node) => J.ToLong(node);
 
     private static long? FirstLong(JsonObject o, params string[] keys)
     {

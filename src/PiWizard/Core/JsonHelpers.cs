@@ -33,36 +33,60 @@ public static class J
     public static JsonObject? Object(JsonObject? o, string key) =>
         o is not null && o.TryGetPropertyValue(key, out var node) ? node as JsonObject : null;
 
-    private static long? ToLong(JsonNode? node)
+    /// <summary>安全转 long：超出范围或非有限数值返回 null，不抛溢出异常。</summary>
+    public static long? ToLong(JsonNode? node)
     {
         if (node is not JsonValue v) return null;
         if (v.TryGetValue<long>(out var l)) return l;
         if (v.TryGetValue<int>(out var i)) return i;
-        if (v.TryGetValue<decimal>(out var dec)) return (long)dec;
-        if (v.TryGetValue<double>(out var d) && !double.IsNaN(d) && !double.IsInfinity(d)) return (long)d;
+        if (v.TryGetValue<decimal>(out var dec)) return TruncateToLong(dec);
+        if (v.TryGetValue<double>(out var d)) return DoubleToLong(d);
         if (v.TryGetValue<string>(out var s) && long.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out var p)) return p;
         if (v.TryGetValue<JsonElement>(out var el) && el.ValueKind == JsonValueKind.Number)
         {
             if (el.TryGetInt64(out var jl)) return jl;
-            if (el.TryGetDouble(out var jd)) return (long)jd;
+            if (el.TryGetDecimal(out var jdec)) return TruncateToLong(jdec);
+            if (el.TryGetDouble(out var jd)) return DoubleToLong(jd);
         }
         return null;
     }
 
-    private static decimal? ToDecimal(JsonNode? node)
+    /// <summary>安全转 decimal：超出范围或非有限数值返回 null，不抛溢出异常。</summary>
+    public static decimal? ToDecimal(JsonNode? node)
     {
         if (node is not JsonValue v) return null;
         if (v.TryGetValue<decimal>(out var dec)) return dec;
-        if (v.TryGetValue<double>(out var d) && !double.IsNaN(d) && !double.IsInfinity(d)) return (decimal)d;
+        if (v.TryGetValue<double>(out var d)) return DoubleToDecimal(d);
         if (v.TryGetValue<long>(out var l)) return l;
         if (v.TryGetValue<int>(out var i)) return i;
         if (v.TryGetValue<string>(out var s) && decimal.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var p)) return p;
         if (v.TryGetValue<JsonElement>(out var el) && el.ValueKind == JsonValueKind.Number)
         {
             if (el.TryGetDecimal(out var jd)) return jd;
-            if (el.TryGetDouble(out var jdd)) return (decimal)jdd;
+            if (el.TryGetDouble(out var jdd)) return DoubleToDecimal(jdd);
         }
         return null;
+    }
+
+    private static long? TruncateToLong(decimal dec)
+    {
+        if (dec < long.MinValue || dec > long.MaxValue) return null;
+        return (long)decimal.Truncate(dec);
+    }
+
+    private static long? DoubleToLong(double d)
+    {
+        if (double.IsNaN(d) || double.IsInfinity(d)) return null;
+        // [-2^63, 2^63) 之外不能安全转换为 Int64
+        if (d < -9223372036854775808.0 || d >= 9223372036854775808.0) return null;
+        return (long)d;
+    }
+
+    private static decimal? DoubleToDecimal(double d)
+    {
+        if (double.IsNaN(d) || double.IsInfinity(d)) return null;
+        try { return (decimal)d; }
+        catch (OverflowException) { return null; }
     }
 }
 

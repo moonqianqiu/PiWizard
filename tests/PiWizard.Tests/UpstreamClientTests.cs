@@ -151,6 +151,30 @@ public class UpstreamClientTests
     }
 
     [Fact]
+    public async Task Out_of_range_numeric_metadata_is_ignored_instead_of_failing_fetch()
+    {
+        var handler = new StubHandler(_ => Json("""
+        {
+          "data": [
+            {
+              "id": "huge-meta",
+              "context_length": 1e40,
+              "pricing": { "prompt": 1e40, "completion": "1e400" }
+            }
+          ]
+        }
+        """));
+        using var http = new HttpClient(handler);
+
+        var result = await UpstreamClient.FetchAsync("openai-completions", "p", "http://127.0.0.1:9999/v1", "sk-test", null, http);
+
+        Assert.True(result.Success, result.Error);
+        var model = Assert.Single(result.Models);
+        Assert.Equal("huge-meta", model.Id);
+        Assert.Null(model.Meta);
+    }
+
+    [Fact]
     public async Task Http_error_returns_failure_with_snippet()
     {
         var handler = new StubHandler(_ => Json("""{"error":"invalid api key"}""", HttpStatusCode.Unauthorized));
