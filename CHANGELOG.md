@@ -6,6 +6,14 @@
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-19
+
+### Changed
+
+- README 重组为项目首页，新增浅色 / 深色主界面截图；功能与使用细节拆分到 `docs/features.md`，构建与发版说明拆分到 `docs/development.md`。
+- 精简 README 与 CONTRIBUTING 中的重复内容与实现细节。
+- 框架依赖发布包改为单文件发布，压缩包内仅包含 `PiWizard.exe`（仍需 .NET 10 Desktop Runtime）。
+
 ## [0.3.1] - 2026-12-19
 
 ### Changed
