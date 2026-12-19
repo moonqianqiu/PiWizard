@@ -40,12 +40,23 @@ public partial class SettingsDialog : Window
         CacheInfo.Text = "正在拉取 models.dev 目录…";
         try
         {
-            using var http = HttpClients.Create(ProxyBox.Text.Trim());
+            var proxy = ProxyBox.Text.Trim();
+            if (!HttpClients.TryValidateProxy(proxy, out var proxyError))
+            {
+                CacheInfo.Text = "刷新失败：" + proxyError;
+                return;
+            }
+
+            using var http = HttpClients.Create(proxy);
             var r = await ModelsDevLoader.LoadAsync(AppPaths.ModelsDevCachePath, http, forceRefresh: true);
             if (r.Catalog is not null)
                 CacheInfo.Text = $"{r.Message}（共 {r.Catalog.Entries.Count} 个模型条目）\n" + FormatCacheLine();
             else
                 CacheInfo.Text = r.Message;
+        }
+        catch (Exception ex)
+        {
+            CacheInfo.Text = "刷新失败：" + ex.Message;
         }
         finally
         {
@@ -69,10 +80,9 @@ public partial class SettingsDialog : Window
         }
 
         var proxy = ProxyBox.Text.Trim();
-        if (proxy.Length > 0 &&
-            (!Uri.TryCreate(proxy, UriKind.Absolute, out var uri) || (uri.Scheme != "http" && uri.Scheme != "https")))
+        if (!HttpClients.TryValidateProxy(proxy, out var proxyError))
         {
-            ErrorText.Text = "代理地址必须是 http:// 或 https:// 开头的完整地址，或留空。";
+            ErrorText.Text = proxyError!;
             return;
         }
 

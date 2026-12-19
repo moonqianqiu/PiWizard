@@ -26,6 +26,8 @@ public partial class FillDialog : Window
     private readonly JsonObject _model;
     private readonly string _modelId;
 
+    private readonly CancellationTokenSource _cts = new();
+    private bool _closed;
     private ModelMetadata? _upstreamMeta;
     private List<MatchCandidate> _candidates = new();
     private bool _loaded;
@@ -41,6 +43,11 @@ public partial class FillDialog : Window
         _model = (JsonObject)model.DeepClone();
         _modelId = modelId;
         TitleText.Text = $"智能填充：{modelId}（{providerId}）";
+        Closed += (_, _) =>
+        {
+            _closed = true;
+            try { _cts.Cancel(); } catch { /* 已释放则忽略 */ }
+        };
         Loaded += async (_, _) => await LoadAsync();
     }
 
@@ -48,66 +55,86 @@ public partial class FillDialog : Window
     {
         ApplyButton.IsEnabled = false;
         CandidateList.IsEnabled = false;
+        var ct = _cts.Token;
 
-        var settings = AppSettings.Load();
-        using var http = HttpClients.Create(settings.ProxyUrl);
-
-        // ① 上游 API
-        UpstreamStatus.Text = "① 上游 API 元数据：正在探测…";
-        var api = J.Str(_provider, "api");
-        var baseUrl = J.Str(_provider, "baseUrl");
-        var keyRaw = J.Str(_provider, "apiKey");
-        var headers = J.Object(_provider, "headers");
-
-        var result = await UpstreamClient.FetchAsync(api, _providerId, baseUrl, keyRaw, headers, http);
-        if (result.Success)
+        try
         {
-            var hit = result.Models.FirstOrDefault(m => string.Equals(m.Id, _modelId, StringComparison.Ordinal));
-            if (hit is null)
+            var settings = AppSettings.Load();
+            using var http = HttpClients.Create(settings.ProxyUrl);
+
+            // ① 上游 API
+            UpstreamStatus.Text = "① 上游 API 元数据：正在探测…";
+            var api = J.Str(_provider, "api");
+            var baseUrl = J.Str(_provider, "baseUrl");
+            var keyRaw = J.Str(_provider, "apiKey");
+            var headers = J.Object(_provider, "headers");
+
+            var result = await UpstreamClient.FetchAsync(api, _providerId, baseUrl, keyRaw, headers, http, ct);
+            if (_closed) return;
+            if (result.Success)
             {
-                UpstreamStatus.Text = "① 上游 API 元数据：未找到该模型";
-            }
-            else if (hit.Meta is null || !hit.Meta.HasAny)
-            {
-                UpstreamStatus.Text = "① 上游 API 元数据：只有 id / 名称";
+                var hit = result.Models.FirstOrDefault(m => string.Equals(m.Id, _modelId, StringComparison.Ordinal));
+                if (hit is null)
+                {
+                    UpstreamStatus.Text = "① 上游 API 元数据：未找到该模型";
+                }
+                else if (hit.Meta is null || !hit.Meta.HasAny)
+                {
+                    UpstreamStatus.Text = "① 上游 API 元数据：只有 id / 名称";
+                }
+                else
+                {
+                    _upstreamMeta = hit.Meta;
+                    UpstreamStatus.Text = "① 上游 API 元数据：已获取";
+                    UpstreamDetail.Text = DescribeMeta(hit.Meta);
+                }
             }
             else
             {
-                _upstreamMeta = hit.Meta;
-                UpstreamStatus.Text = "① 上游 API 元数据：已获取";
-                UpstreamDetail.Text = DescribeMeta(hit.Meta);
+                UpstreamStatus.Text = "① 上游 API 元数据：不可用（" + result.Error + "）";
             }
-        }
-        else
-        {
-            UpstreamStatus.Text = "① 上游 API 元数据：不可用（" + result.Error + "）";
-        }
 
-        // ② models.dev（读缓存，7 天有效；需要强制刷新可去「设置」）
-        CatalogStatus.Text = "② models.dev：正在读取目录…";
-        var cat = await ModelsDevLoader.LoadAsync(AppPaths.ModelsDevCachePath, http, forceRefresh: false);
-        if (cat.Catalog is null)
-        {
-            CatalogStatus.Text = "② models.dev：" + cat.Message;
-        }
-        else
-        {
-            _candidates = ModelMatcher.Match(cat.Catalog, _modelId).ToList();
-            CandidateList.ItemsSource = _candidates.Select(c => new CandidateItem(c)).ToList();
-            CandidateList.IsEnabled = _candidates.Count > 0;
-            if (_candidates.Count > 0)
+            // ② models.dev（读缓存，7 天有效；需要强制刷新可去「设置」）
+            CatalogStatus.Text = "② models.dev：正在读取目录…";
+            var cat = await ModelsDevLoader.LoadAsync(AppPaths.ModelsDevCachePath, http, forceRefresh: false, ct);
+            if (_closed) return;
+            if (cat.Catalog is null)
             {
-                CandidateList.SelectedIndex = 0;
-                CatalogStatus.Text = $"② models.dev：{cat.Message}；匹配到 {_candidates.Count} 个候选";
+                CatalogStatus.Text = "② models.dev：" + cat.Message;
             }
             else
             {
-                CatalogStatus.Text = $"② models.dev：{cat.Message}；没有匹配到候选";
+                _candidates = ModelMatcher.Match(cat.Catalog, _modelId).ToList();
+                CandidateList.ItemsSource = _candidates.Select(c => new CandidateItem(c)).ToList();
+                CandidateList.IsEnabled = _candidates.Count > 0;
+                if (_candidates.Count > 0)
+                {
+                    CandidateList.SelectedIndex = 0;
+                    CatalogStatus.Text = $"② models.dev：{cat.Message}；匹配到 {_candidates.Count} 个候选";
+                }
+                else
+                {
+                    CatalogStatus.Text = $"② models.dev：{cat.Message}；没有匹配到候选";
+                }
             }
-        }
 
-        _loaded = true;
-        RefreshPlan();
+            _loaded = true;
+            RefreshPlan();
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // 窗口已关闭，取消后续更新
+        }
+        catch (Exception ex)
+        {
+            if (_closed) return;
+            _loaded = true;
+            UpstreamStatus.Text = "① 上游 API 元数据：加载失败";
+            CatalogStatus.Text = "② models.dev：加载失败（" + ex.Message + "）";
+            ResultMeta = null;
+            PlanGrid.ItemsSource = new[] { new FieldPlan("（加载失败）", "—", "—", "无法填充") };
+            ApplyButton.IsEnabled = false;
+        }
     }
 
     private void RefreshPlan()

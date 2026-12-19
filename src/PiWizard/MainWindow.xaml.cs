@@ -20,6 +20,7 @@ public partial class MainWindow : Window
     private string _filePath = "";
     private bool _dirty;
     private bool _suppressSelection;
+    private bool _fetchingUpstream;
 
     private readonly ObservableCollection<ProviderRow> _providerRows = new();
     private readonly ObservableCollection<ModelRow> _modelRows = new();
@@ -609,24 +610,46 @@ public partial class MainWindow : Window
     {
         var pid = CurrentProviderId;
         var prov = CurrentProvider;
-        if (pid is null || prov is null) return;
+        var doc = _doc;
+        if (pid is null || prov is null || doc is null) return;
+
+        if (_fetchingUpstream)
+        {
+            SetStatus("正在从上游拉取模型列表，请稍候…");
+            return;
+        }
 
         var api = J.Str(prov, "api");
         var baseUrl = J.Str(prov, "baseUrl");
         var keyRaw = J.Str(prov, "apiKey");
         var headers = J.Object(prov, "headers");
 
+        _fetchingUpstream = true;
         Mouse.OverrideCursor = Cursors.Wait;
         SetStatus($"正在从上游拉取 \"{pid}\" 的模型列表…");
-        UpstreamResult result;
+        UpstreamResult? result = null;
+        string? unexpectedError = null;
         try
         {
             using var http = HttpClients.Create(_settings.ProxyUrl);
             result = await UpstreamClient.FetchAsync(api, pid, baseUrl, keyRaw, headers, http);
         }
+        catch (Exception ex)
+        {
+            unexpectedError = ex.Message;
+        }
         finally
         {
+            _fetchingUpstream = false;
             Mouse.OverrideCursor = null;
+        }
+
+        if (unexpectedError is not null || result is null)
+        {
+            var msg = unexpectedError ?? "未知错误";
+            SetStatus("上游探测失败：" + msg);
+            MessageDialog.Show(this, "上游探测失败：\n\n" + msg, "上游探测失败", MessageKind.Warning);
+            return;
         }
 
         if (!result.Success)
@@ -636,8 +659,19 @@ public partial class MainWindow : Window
             return;
         }
 
-        var live = ModelsDocument.GetProvider(_doc!.Root, pid);
-        if (live is null) return;
+        // 等待期间用户可能切换了配置目录或改写了当前 Provider，避免把结果写到错误的位置
+        if (!ReferenceEquals(_doc, doc) || !ReferenceEquals(ModelsDocument.GetProvider(doc.Root, pid), prov))
+        {
+            SetStatus("Provider 或配置文档已变更，已放弃本次上游获取结果");
+            return;
+        }
+
+        var live = ModelsDocument.GetProvider(doc.Root, pid);
+        if (live is null)
+        {
+            SetStatus("Provider 已不存在，已放弃本次上游获取结果");
+            return;
+        }
 
         var configured = (live["models"] as JsonArray)?.OfType<JsonObject>()
             .Select(m => J.Str(m, "id")).Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s!).ToList()
@@ -657,13 +691,22 @@ public partial class MainWindow : Window
             return;
         }
 
+        // 弹窗或等待期间同 ID 模型可能已被配置，过滤掉避免写入重复 ID
+        var existingIds = new HashSet<string>(configured, StringComparer.Ordinal);
+        var toAdd = selected.Where(m => existingIds.Add(m.Id)).ToList();
+        if (toAdd.Count == 0)
+        {
+            SetStatus("所选模型均已配置，无需添加");
+            return;
+        }
+
         if (live["models"] is not JsonArray arr)
         {
             arr = new JsonArray();
             live["models"] = arr;
         }
 
-        foreach (var m in selected)
+        foreach (var m in toAdd)
         {
             var node = new JsonObject { ["id"] = m.Id };
             if (!string.IsNullOrWhiteSpace(m.Name) && m.Name != m.Id) node["name"] = m.Name;
@@ -673,7 +716,10 @@ public partial class MainWindow : Window
 
         MarkDirty();
         RefreshAll(pid);
-        SetStatus($"已从上游添加 {selected.Count} 个模型（上游共 {result.Models.Count} 个，原已配置 {configured.Count} 个）");
+        var skipped = selected.Count - toAdd.Count;
+        SetStatus($"已从上游添加 {toAdd.Count} 个模型" +
+                  (skipped > 0 ? $"（跳过 {skipped} 个已存在模型）" : "") +
+                  $"（上游共 {result.Models.Count} 个，原已配置 {configured.Count} 个）");
     }
 
     private void SmartFill_Click(object sender, RoutedEventArgs e)
