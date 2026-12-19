@@ -38,8 +38,6 @@ public partial class ModelEditDialog : Window
 
         if (isOverride)
         {
-            IdLabel.Text = "模型 ID（modelOverrides 的键，对应内置/扩展模型）*";
-            IdHint.Text = "pi 内置或扩展已注册模型的 ID；未知 ID 会被 pi 忽略";
             ApiPanel.Visibility = Visibility.Collapsed;
         }
         else

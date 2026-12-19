@@ -65,11 +65,11 @@ public partial class FillDialog : Window
             var hit = result.Models.FirstOrDefault(m => string.Equals(m.Id, _modelId, StringComparison.Ordinal));
             if (hit is null)
             {
-                UpstreamStatus.Text = $"① 上游 API 元数据：上游返回 {result.Models.Count} 个模型，但没有找到 \"{_modelId}\"";
+                UpstreamStatus.Text = "① 上游 API 元数据：未找到该模型";
             }
             else if (hit.Meta is null || !hit.Meta.HasAny)
             {
-                UpstreamStatus.Text = "① 上游 API 元数据：上游有该模型，但只返回了 id/名称，没有上下文、模态、成本等元数据";
+                UpstreamStatus.Text = "① 上游 API 元数据：只有 id / 名称";
             }
             else
             {
@@ -98,7 +98,7 @@ public partial class FillDialog : Window
             if (_candidates.Count > 0)
             {
                 CandidateList.SelectedIndex = 0;
-                CatalogStatus.Text = $"② models.dev：{cat.Message}；匹配到 {_candidates.Count} 个候选（不选则不使用 models.dev）";
+                CatalogStatus.Text = $"② models.dev：{cat.Message}；匹配到 {_candidates.Count} 个候选";
             }
             else
             {

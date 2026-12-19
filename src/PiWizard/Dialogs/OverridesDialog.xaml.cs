@@ -31,8 +31,7 @@ public partial class OverridesDialog : Window
         var header = isBuiltin ? "内置模型覆盖" : "模型覆盖";
         HeaderText.Text = header;
         Title = $"{header} — {providerId}";
-        SubtitleText.Text = $"Provider \"{providerId}\" · 只微调内置/扩展已注册模型，不新增模型；未知 ID 会被 pi 忽略";
-        SubtitleText.ToolTip = SubtitleText.Text;
+        SubtitleText.Text = providerId;
 
         OverrideGrid.ItemsSource = _rows;
         RefreshRows();

@@ -231,7 +231,7 @@ public partial class MainWindow : Window
                 RightEmptyBadge.SetResourceReference(Border.BackgroundProperty, "AccentFillColorDefaultBrush");
                 RightEmptyGlyph.SetResourceReference(TextBlock.ForegroundProperty, "TextOnAccentFillColorPrimaryBrush");
                 RightEmptyTitle.Text = "欢迎使用 PiWizard";
-                RightEmptyHint.Text = "还没有 Provider，点击左下角「新建 Provider」开始配置\n支持从上游批量获取模型、智能填充参数与自动快照回滚";
+                RightEmptyHint.Text = "还没有 Provider，点击左下角「新建 Provider」开始配置";
             }
             else if (_providerView.IsEmpty)
             {

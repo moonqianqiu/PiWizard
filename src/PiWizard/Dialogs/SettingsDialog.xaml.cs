@@ -27,7 +27,7 @@ public partial class SettingsDialog : Window
         var t = ModelsDevLoader.GetCacheTime(AppPaths.ModelsDevCachePath);
         if (t is null)
         {
-            CacheInfo.Text = "本地缓存：无（首次「智能填充」时会自动拉取）";
+            CacheInfo.Text = "本地缓存：无";
             return;
         }
         var len = new FileInfo(AppPaths.ModelsDevCachePath).Length;

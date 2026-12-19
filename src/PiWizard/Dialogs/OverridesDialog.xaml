@@ -121,10 +121,7 @@
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                             </Border>
                             <TextBlock Text="还没有模型覆盖" Style="{StaticResource EmptyStateTitle}"/>
-                            <TextBlock Text="点击「添加覆盖」，填写内置模型 ID 并只修改需要的字段" Style="{StaticResource EmptyStateHint}"/>
-                            <TextBlock Text="modelOverrides 只微调已有内置/扩展模型，不新增模型；未知 ID 会被 pi 忽略"
-                                       Style="{StaticResource EmptyStateHint}" Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                       FontSize="11" Margin="0,4,0,0"/>
+                            <TextBlock Text="点击「添加覆盖」开始" Style="{StaticResource EmptyStateHint}"/>
                         </StackPanel>
                     </Grid>
                 </Border>

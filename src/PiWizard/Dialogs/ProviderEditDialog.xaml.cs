@@ -50,9 +50,7 @@ public partial class ProviderEditDialog : Window
         else if (_initialMode == ModeApiKey) ApiKeyRadio.IsChecked = true;
         else NoneRadio.IsChecked = true;
 
-        UpdateKeyHint();
         UpdateAuthPanels();
-        IdBox.TextChanged += (_, _) => UpdateKeyHint();
     }
 
     private int CurrentMode =>
@@ -73,16 +71,6 @@ public partial class ProviderEditDialog : Window
         var mode = CurrentMode;
         ApiKeyPanel.Visibility = mode == ModeApiKey ? Visibility.Visible : Visibility.Collapsed;
         OAuthPanel.Visibility = mode == ModeOAuth ? Visibility.Visible : Visibility.Collapsed;
-        NonePanel.Visibility = mode == ModeNone ? Visibility.Visible : Visibility.Collapsed;
-    }
-
-    private void UpdateKeyHint()
-    {
-        var id = IdBox.Text.Trim();
-        var env = BuiltinProviders.SuggestEnvReference(id);
-        KeyHint.Text = env is not null
-            ? $"支持明文 / $ENV / !command；此内置 provider 可用 {env}"
-            : "支持明文 / $ENV / !command；!command 探测上游时不会执行";
     }
 
     private void EyeToggle_Changed(object sender, RoutedEventArgs e)

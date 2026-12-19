@@ -57,16 +57,14 @@
                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis"/>
                     </StackPanel>
                     <Button Grid.Column="2" Click="Settings_Click" AutomationProperties.Name="设置"
-                            Style="{StaticResource CaptionButton}" Width="32" Height="32" VerticalAlignment="Center"
-                            ToolTip="设置（代理、快照份数、外观、models.dev 缓存）">
+                            Style="{StaticResource CaptionButton}" Width="32" Height="32" VerticalAlignment="Center">
                         <TextBlock Text="&#xE713;" Style="{StaticResource IconGlyph}" FontSize="14"/>
                     </Button>
                 </Grid>
 
                 <!-- 配置文件卡片，点击切换配置目录 -->
                 <Button Click="PickConfigDir_Click" AutomationProperties.Name="选择配置目录" Margin="0,14,0,0" Padding="0"
-                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                        ToolTip="选择 pi 的 agent 配置目录（包含 models.json）">
+                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
                     <Border Style="{StaticResource CardBorder}" Padding="11,8" CornerRadius="8">
                         <Grid>
                             <Grid.ColumnDefinitions>
@@ -99,7 +97,7 @@
                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                         <TextBox x:Name="ProviderSearch" Padding="32,0,8,0" Height="34" VerticalContentAlignment="Center"
                                  BorderThickness="0" Background="Transparent" FocusVisualStyle="{x:Null}"
-                                 TextChanged="ProviderSearch_TextChanged" ToolTip="按 Provider ID 搜索"/>
+                                 TextChanged="ProviderSearch_TextChanged"/>
                         <TextBlock Text="搜索 Provider" IsHitTestVisible="False" VerticalAlignment="Center" Margin="34,0,0,0"
                                    FontSize="12" Foreground="{DynamicResource TextFillColorTertiaryBrush}">
                             <TextBlock.Style>
@@ -208,7 +206,7 @@
             <!-- 新建 Provider -->
             <Grid Grid.Row="3" Margin="14,8,14,16">
                 <Button Click="AddProvider_Click" AutomationProperties.Name="新建 Provider" Style="{DynamicResource AccentButtonStyle}"
-                        HorizontalAlignment="Stretch" Height="36" ToolTip="新建 Provider">
+                        HorizontalAlignment="Stretch" Height="36">
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                         <TextBlock Text="&#xE710;" Style="{StaticResource IconGlyph}" FontSize="12"/>
                         <TextBlock Text="新建 Provider" Margin="8,0,0,0" FontWeight="SemiBold"/>
@@ -269,27 +267,26 @@
                             Background="{DynamicResource SystemFillColorCautionBackgroundBrush}" CornerRadius="10" Padding="10,4">
                         <TextBlock Text="● 未保存" FontSize="12" Foreground="{DynamicResource SystemFillColorCautionBrush}"/>
                     </Border>
-                    <Button Click="EditProvider_Click" AutomationProperties.Name="编辑 Provider" Height="34" Margin="0,0,6,0" ToolTip="编辑 Provider 设置">
+                    <Button Click="EditProvider_Click" AutomationProperties.Name="编辑 Provider" Height="34" Margin="0,0,6,0">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE70F;" Style="{StaticResource IconGlyph}" FontSize="12"/>
                             <TextBlock Text="编辑" Margin="6,0,0,0"/>
                         </StackPanel>
                     </Button>
-                    <Button Click="DeleteProvider_Click" AutomationProperties.Name="删除 Provider" Height="34" Margin="0,0,6,0" ToolTip="删除 Provider"
+                    <Button Click="DeleteProvider_Click" AutomationProperties.Name="删除 Provider" Height="34" Margin="0,0,6,0"
                             Foreground="{DynamicResource SystemFillColorCriticalBrush}">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE74D;" Style="{StaticResource IconGlyph}" FontSize="12"/>
                             <TextBlock Text="删除" Margin="6,0,0,0"/>
                         </StackPanel>
                     </Button>
-                    <Button Click="Snapshots_Click" AutomationProperties.Name="快照与回滚" Height="34" Margin="0,0,6,0" ToolTip="查看历史快照并一键回滚">
+                    <Button Click="Snapshots_Click" AutomationProperties.Name="快照与回滚" Height="34" Margin="0,0,6,0">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE81C;" Style="{StaticResource IconGlyph}" FontSize="13"/>
                             <TextBlock Text="快照" Margin="6,0,0,0"/>
                         </StackPanel>
                     </Button>
-                    <Button Click="Save_Click" AutomationProperties.Name="保存" Style="{DynamicResource AccentButtonStyle}" Height="34" Padding="14,0"
-                            ToolTip="校验后保存（Ctrl+S），保存前自动快照">
+                    <Button Click="Save_Click" AutomationProperties.Name="保存" Style="{DynamicResource AccentButtonStyle}" Height="34" Padding="14,0">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE74E;" Style="{StaticResource IconGlyph}" FontSize="12"/>
                             <TextBlock Text="保存" Margin="6,0,0,0" FontWeight="SemiBold"/>
@@ -342,21 +339,19 @@
                                     <TextBlock Text="添加模型" Margin="6,0,0,0" FontWeight="SemiBold"/>
                                 </StackPanel>
                             </Button>
-                            <Button Click="FetchUpstream_Click" AutomationProperties.Name="从上游获取" Height="34" Margin="0,0,6,0"
-                                    ToolTip="拉取上游模型列表，勾选批量加入；并标出已配置但上游没有的模型">
+                            <Button Click="FetchUpstream_Click" AutomationProperties.Name="从上游获取" Height="34" Margin="0,0,6,0">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="&#xE896;" Style="{StaticResource IconGlyph}" FontSize="13"/>
                                     <TextBlock Text="从上游获取" Margin="6,0,0,0"/>
                                 </StackPanel>
                             </Button>
-                            <Button Click="SmartFill_Click" AutomationProperties.Name="智能填充" Height="34" Margin="0,0,6,0"
-                                    ToolTip="先试上游元数据，缺的再从 models.dev 候选里选（只补空白字段，可勾选强制覆盖）">
+                            <Button Click="SmartFill_Click" AutomationProperties.Name="智能填充" Height="34" Margin="0,0,6,0">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="&#xE945;" Style="{StaticResource IconGlyph}" FontSize="13"/>
                                     <TextBlock Text="智能填充" Margin="6,0,0,0"/>
                                 </StackPanel>
                             </Button>
-                            <Button Click="DeleteModels_Click" AutomationProperties.Name="删除所选模型" Height="34" ToolTip="删除所选模型">
+                            <Button Click="DeleteModels_Click" AutomationProperties.Name="删除所选模型" Height="34">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="&#xE74D;" Style="{StaticResource IconGlyph}" FontSize="12"/>
                                     <TextBlock Text="删除所选" Margin="6,0,0,0"/>
@@ -364,8 +359,7 @@
                             </Button>
                     </StackPanel>
                     <Button x:Name="OverridesButton" Grid.Column="1" Click="Overrides_Click" Height="34" Padding="12,0"
-                            AutomationProperties.Name="内置模型覆盖"
-                            ToolTip="modelOverrides：按模型 ID 微调 pi 内置/扩展已注册模型的参数（不新增模型）">
+                            AutomationProperties.Name="内置模型覆盖">
                         <TextBlock x:Name="OverridesButtonText" Text="内置模型覆盖 (0)"/>
                     </Button>
                 </Grid>
