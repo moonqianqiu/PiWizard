@@ -6,9 +6,9 @@ namespace PiWizard.Dialogs;
 
 public partial class ProviderEditDialog : Window
 {
-    private const int ModeApiKey = 0;
-    private const int ModeOAuth = 1;
-    private const int ModeNone = 2;
+    private const int ModeApiKey = DialogHelpers.AuthModeApiKey;
+    private const int ModeOAuth = DialogHelpers.AuthModeOAuth;
+    private const int ModeNone = DialogHelpers.AuthModeNone;
 
     private readonly JsonObject _orig;
     private readonly JsonObject _working;
@@ -97,35 +97,8 @@ public partial class ProviderEditDialog : Window
         DialogHelpers.ApplyString(_working, "api", ApiBox.Text, _orig);
         DialogHelpers.ApplyString(_working, "baseUrl", BaseUrlBox.Text, _orig);
 
-        switch (mode)
-        {
-            case ModeApiKey:
-                DialogHelpers.ApplyString(_working, "apiKey", KeyBox.Password, _orig);
-                ApplyAuthHeader();
-                // 只有用户主动切换模式时才清理另一模式的字段；打开后直接确定会原样保留
-                if (_initialMode != ModeApiKey) _working.Remove("oauth");
-                break;
-
-            case ModeOAuth:
-                var oauth = OauthBox.Text.Trim();
-                if (oauth.Length == 0) oauth = "radius";
-                DialogHelpers.ApplyString(_working, "oauth", oauth, _orig);
-                if (_initialMode != ModeOAuth)
-                {
-                    _working.Remove("apiKey");
-                    _working.Remove("authHeader");
-                }
-                break;
-
-            default:
-                if (_initialMode != ModeNone)
-                {
-                    _working.Remove("apiKey");
-                    _working.Remove("oauth");
-                    _working.Remove("authHeader");
-                }
-                break;
-        }
+        DialogHelpers.ApplyAuthChoice(_working, _orig, _initialMode, mode,
+            KeyBox.Password, AuthHeaderBox.IsChecked == true, OauthBox.Text);
 
         if (!DialogHelpers.ApplyJson(_working, "headers", HeadersBox.Text, _orig, "headers", out var err)) { SetError(err!); return; }
         if (!DialogHelpers.ApplyJson(_working, "compat", CompatBox.Text, _orig, "compat", out err)) { SetError(err!); return; }
@@ -133,19 +106,6 @@ public partial class ProviderEditDialog : Window
         ProviderId = id;
         ResultProvider = _working;
         DialogResult = true;
-    }
-
-    private void ApplyAuthHeader()
-    {
-        var origHas = _orig.TryGetPropertyValue("authHeader", out var node) && node is JsonValue v && v.TryGetValue<bool>(out var b) && b;
-        if (AuthHeaderBox.IsChecked == true)
-        {
-            if (!origHas) _working["authHeader"] = true;
-        }
-        else if (origHas)
-        {
-            _working["authHeader"] = false;
-        }
     }
 
     private void Cancel_Click(object sender, RoutedEventArgs e) => DialogResult = false;

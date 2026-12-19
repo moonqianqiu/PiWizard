@@ -13,6 +13,9 @@
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="PiWizard.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <Resource Include="Assets\piwizard.ico" />
   </ItemGroup>
 </Project>

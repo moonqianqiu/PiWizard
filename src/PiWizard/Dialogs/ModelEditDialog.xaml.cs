@@ -111,33 +111,16 @@ public partial class ModelEditDialog : Window
         var desired = new List<string>();
         if (TextInputBox.IsChecked == true) desired.Add("text");
         if (ImageInputBox.IsChecked == true) desired.Add("image");
+        DialogHelpers.ApplyModality(_working, "input", desired, _orig);
 
-        var origInput = J.Array(_orig, "input")?.OfType<JsonValue>()
-            .Select(v => v.TryGetValue<string>(out var s) ? s : null)
-            .Where(s => s is not null)
-            .Select(s => s!)
-            .ToList();
-
-        if (origInput is null && desired.Count == 0)
+        var costBoxes = new (string Key, string Text, string Label)[]
         {
-            // 保持不写入
-        }
-        else if (origInput is not null && origInput.SequenceEqual(desired))
-        {
-            // 与原来一致
-        }
-        else if (desired.Count == 0)
-        {
-            _working.Remove("input");
-        }
-        else
-        {
-            var arr = new JsonArray();
-            foreach (var s in desired) arr.Add(s);
-            _working["input"] = arr;
-        }
-
-        if (!ApplyCost(out err)) return Fail(err!);
+            ("input", CostInputBox.Text, "价格 input"),
+            ("output", CostOutputBox.Text, "价格 output"),
+            ("cacheRead", CostCacheReadBox.Text, "价格 cacheRead"),
+            ("cacheWrite", CostCacheWriteBox.Text, "价格 cacheWrite"),
+        };
+        if (!DialogHelpers.ApplyCost(_working, _orig, costBoxes, out err)) return Fail(err!);
 
         if (!DialogHelpers.ApplyJson(_working, "thinkingLevelMap", AdvThinkingLevelMap.Text, _orig, "thinkingLevelMap", out err)) return Fail(err!);
         if (!DialogHelpers.ApplyJson(_working, "inputLimits", AdvInputLimits.Text, _orig, "inputLimits", out err)) return Fail(err!);
@@ -148,52 +131,6 @@ public partial class ModelEditDialog : Window
         if (!DialogHelpers.ApplyJson(_working, "compat", AdvCompat.Text, _orig, "compat", out err)) return Fail(err!);
 
         _id = id;
-        return true;
-    }
-
-    private bool ApplyCost(out string? error)
-    {
-        error = null;
-        var boxes = new (string Key, string Text, string Label)[]
-        {
-            ("input", CostInputBox.Text, "价格 input"),
-            ("output", CostOutputBox.Text, "价格 output"),
-            ("cacheRead", CostCacheReadBox.Text, "价格 cacheRead"),
-            ("cacheWrite", CostCacheWriteBox.Text, "价格 cacheWrite"),
-        };
-
-        var any = boxes.Any(b => b.Text.Trim().Length > 0);
-        var origCost = J.Object(_orig, "cost");
-
-        if (!any)
-        {
-            if (origCost is not null) _working.Remove("cost");
-            return true;
-        }
-
-        var values = new Dictionary<string, decimal>();
-        foreach (var (key, text, label) in boxes)
-        {
-            var cur = text.Trim();
-            var v = 0m;
-            if (cur.Length > 0 &&
-                (!decimal.TryParse(cur, NumberStyles.Float, CultureInfo.InvariantCulture, out v) || v < 0))
-            {
-                error = $"{label} 必须是非负数（或留空按 0 处理）。";
-                return false;
-            }
-            values[key] = v;
-        }
-
-        var sameAsOrig = origCost is not null && boxes.All(b => (J.Decimal(origCost, b.Key) ?? 0m) == values[b.Key]);
-        if (sameAsOrig) return true;
-
-        if (_working["cost"] is not JsonObject cost)
-        {
-            cost = new JsonObject();
-            _working["cost"] = cost;
-        }
-        foreach (var (key, _, _) in boxes) cost[key] = values[key];
         return true;
     }
 
