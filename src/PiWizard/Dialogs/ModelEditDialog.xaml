@@ -1,0 +1,133 @@
+<Window x:Class="PiWizard.Dialogs.ModelEditDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="模型" Width="720" Height="820" MinHeight="520" MinWidth="600"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        FontFamily="Segoe UI Variable Text, Microsoft YaHei UI, Segoe UI" FontSize="13">
+    <DockPanel>
+        <Border DockPanel.Dock="Bottom" Padding="14,10" BorderThickness="0,1,0,0"
+                BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
+            <Grid>
+                <Button Content="⚡ 智能填充…" Click="SmartFill_Click" HorizontalAlignment="Left" MinWidth="120"
+                        ToolTip="先试上游元数据，缺的再从 models.dev 候选中选（只补空白字段，可勾选强制覆盖）"/>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Content="确定" Click="Ok_Click" IsDefault="True" MinWidth="84" Margin="0,0,8,0"/>
+                    <Button Content="取消" Click="Cancel_Click" IsCancel="True" MinWidth="84"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="16">
+                <TextBlock x:Name="IdLabel" Text="模型 ID *" FontWeight="SemiBold"/>
+                <TextBox x:Name="IdBox" Margin="0,4,0,2"/>
+                <TextBlock FontSize="11" Opacity="0.65" Text="发送给 API 的模型 ID（必填，同一 Provider 内不能重复）。"/>
+
+                <TextBlock Text="显示名称 name" FontWeight="SemiBold" Margin="0,12,0,4"/>
+                <TextBox x:Name="NameBox"/>
+
+                <StackPanel x:Name="ApiPanel">
+                    <TextBlock Text="API 覆盖（留空 = 继承 Provider）" FontWeight="SemiBold" Margin="0,12,0,4"/>
+                    <ComboBox x:Name="ApiBox" IsEditable="True"/>
+                    <TextBlock Text="Base URL 覆盖（留空 = 继承 Provider）" FontWeight="SemiBold" Margin="0,12,0,4"/>
+                    <TextBox x:Name="BaseUrlBox"/>
+                </StackPanel>
+
+                <TextBlock Text="能力与上下文（数值留空 = 不写入该字段，继承 pi 默认值）" FontWeight="SemiBold" Margin="0,16,0,4"/>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="120"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="96"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Text="上下文窗口" VerticalAlignment="Center"/>
+                    <TextBox x:Name="ContextBox" Grid.Column="1" Margin="0,0,12,6" ToolTip="contextWindow"/>
+
+                    <TextBlock Text="最大输出" Grid.Column="2" VerticalAlignment="Center"/>
+                    <TextBox x:Name="MaxTokensBox" Grid.Column="3" Margin="0,0,0,6" ToolTip="maxTokens"/>
+
+                    <TextBlock Text="推理 reasoning" Grid.Row="1" VerticalAlignment="Center"/>
+                    <CheckBox x:Name="ReasoningBox" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3"
+                              IsThreeState="True" Content="支持思考（三态：中间态 = 不写入该字段）"
+                              VerticalAlignment="Center" Margin="0,0,0,6"/>
+
+                    <TextBlock Text="输入模态 input" Grid.Row="2" VerticalAlignment="Center"/>
+                    <StackPanel Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="3" Orientation="Horizontal">
+                        <CheckBox x:Name="TextInputBox" Content="文本 text" Margin="0,0,18,0"/>
+                        <CheckBox x:Name="ImageInputBox" Content="图片 image"/>
+                    </StackPanel>
+                </Grid>
+
+                <TextBlock Text="成本 cost（USD / 百万 tokens；四项任一有值即写入 cost）" FontWeight="SemiBold" Margin="0,16,0,4"/>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Margin="0,0,8,0">
+                        <TextBlock Text="输入 input" FontSize="11" Opacity="0.7"/>
+                        <TextBox x:Name="CostInputBox" Margin="0,2,0,0"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Margin="0,0,8,0">
+                        <TextBlock Text="输出 output" FontSize="11" Opacity="0.7"/>
+                        <TextBox x:Name="CostOutputBox" Margin="0,2,0,0"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Margin="0,0,8,0">
+                        <TextBlock Text="缓存读 cacheRead" FontSize="11" Opacity="0.7"/>
+                        <TextBox x:Name="CostCacheReadBox" Margin="0,2,0,0"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="3">
+                        <TextBlock Text="缓存写 cacheWrite" FontSize="11" Opacity="0.7"/>
+                        <TextBox x:Name="CostCacheWriteBox" Margin="0,2,0,0"/>
+                    </StackPanel>
+                </Grid>
+
+                <Expander Header="高级 JSON（compat / thinkingLevelMap / samplingParams / headers 等）" Margin="0,16,0,0" IsExpanded="False">
+                    <StackPanel Margin="0,8,0,0">
+                        <TextBlock FontSize="11" Opacity="0.65" TextWrapping="Wrap"
+                                   Text="兜底编辑：每个框填一个 JSON 值，留空 = 不写入该字段。只改你动过的框，其余原样保留。"/>
+
+                        <TextBlock Text="thinkingLevelMap" FontWeight="SemiBold" Margin="0,10,0,2"/>
+                        <TextBox x:Name="AdvThinkingLevelMap" Height="56" AcceptsReturn="True" FontFamily="Consolas"
+                                 TextWrapping="NoWrap" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"/>
+
+                        <TextBlock Text="inputLimits" FontWeight="SemiBold" Margin="0,8,0,2"/>
+                        <TextBox x:Name="AdvInputLimits" Height="56" AcceptsReturn="True" FontFamily="Consolas"
+                                 TextWrapping="NoWrap" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"/>
+
+                        <TextBlock Text="promptCache" FontWeight="SemiBold" Margin="0,8,0,2"/>
+                        <TextBox x:Name="AdvPromptCache" Height="48" AcceptsReturn="True" FontFamily="Consolas"
+                                 TextWrapping="NoWrap" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"/>
+
+                        <TextBlock Text="samplingParams" FontWeight="SemiBold" Margin="0,8,0,2"/>
+                        <TextBox x:Name="AdvSamplingParams" Height="56" AcceptsReturn="True" FontFamily="Consolas"
+                                 TextWrapping="NoWrap" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"/>
+
+                        <TextBlock Text="samplingParamsByThinkingLevel" FontWeight="SemiBold" Margin="0,8,0,2"/>
+                        <TextBox x:Name="AdvSamplingParamsByThinkingLevel" Height="56" AcceptsReturn="True" FontFamily="Consolas"
+                                 TextWrapping="NoWrap" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"/>
+
+                        <TextBlock Text="headers" FontWeight="SemiBold" Margin="0,8,0,2"/>
+                        <TextBox x:Name="AdvHeaders" Height="56" AcceptsReturn="True" FontFamily="Consolas"
+                                 TextWrapping="NoWrap" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"/>
+
+                        <TextBlock Text="compat" FontWeight="SemiBold" Margin="0,8,0,2"/>
+                        <TextBox x:Name="AdvCompat" Height="88" AcceptsReturn="True" FontFamily="Consolas"
+                                 TextWrapping="NoWrap" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"/>
+                    </StackPanel>
+                </Expander>
+
+                <TextBlock x:Name="ErrorText" Foreground="#C42B1C" Margin="0,10,0,0" TextWrapping="Wrap"/>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

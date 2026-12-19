@@ -1,0 +1,79 @@
+# PiWizard
+
+> PI 模型配置管家 —— 用 GUI 改配置，别再手搓 `models.json` 了。
+
+PiWizard 是一个基于 **WPF + .NET 10**（内置 Fluent 主题）的 Windows 桌面小工具，专门用来可视化编辑 [Pi Coding Agent](https://pi.dev) 的模型配置文件 `models.json`。绿色便携，不写注册表、不碰 AppData，删掉程序目录即干净。
+
+## ✨ 功能
+
+- **可视化编辑**：Provider、模型列表、内置模型覆盖（`modelOverrides`）都是表单 + 表格，双击即可编辑。
+- **自动定位 + 手动选择**：默认读取 `%USERPROFILE%\.pi\agent\models.json`，也可以点「配置目录」选择 pi 的 agent 目录；目录下没有 `models.json` 时可以新建空白文档。
+- **保真写回**：用 `JsonNode` 做 DOM 级局部编辑，只回写你动过的字段；未知字段（pi 未来新增的）和原有键顺序原样保留。
+- **⬇ 从上游获取**：支持三类上游接口拉取模型列表，可勾选批量加入 `models`，并标出「已配置但上游列表里没有」的模型。
+  - OpenAI 兼容：`GET {baseUrl}/models`（`Authorization: Bearer`）
+  - Anthropic：`GET {baseUrl}/v1/models`（`x-api-key` + `anthropic-version`，自动翻页）
+  - Gemini：`GET {baseUrl}/v1beta/models`（`x-goog-api-key`，自动翻页、过滤非对话模型）
+  - 上游响应里带有上下文/价格/模态等元数据时（如 OpenRouter 风格）会尽量解析并自动填入。
+- **⚡ 智能填充（双路线）**：
+  1. 先探测上游 API 元数据（拿不到元数据时给出明确提示）；
+  2. 缺的字段再从 `models.dev` 目录补：精确 ID → 去掉 `xxx/` 前缀 → 小写/分隔符归一化 → 模糊候选，由你手选。
+  - 默认**只补空白字段**；勾选「强制覆盖已有值」才会覆盖，并在应用前预览字段级 diff。
+  - 目录缓存到程序目录 `cache/models.dev.json`（7 天有效，拉取失败自动退回旧缓存，离线可用）。
+- **写前校验**：模型 `id` 必填、非内置 Provider 缺 `api`/`baseUrl` 报错、重复模型 ID 报错；未知 `api`、`cost` 缺项等给出提醒。
+- **自动快照 + 回滚**：保存前自动把旧文件备份到程序目录 `.piwizard-backups/`，保留份数可设置；「快照」窗口可查看历史并一键回滚（回滚前会把当前文件也快照一份 `pre-restore`）。
+- **高级 JSON 抽屉**：`compat`、`thinkingLevelMap`、`inputLimits`、`promptCache`、`samplingParams`、`samplingParamsByThinkingLevel`、`headers` 等嵌套对象用原始 JSON 编辑兜底，留空 = 不写入。
+- **API Key**：支持 pi 的三种写法——明文 / `$ENV_NAME` 环境变量引用 / `!command`。界面默认打码（可点 👁 显示），`$ENV` 与 `!command` 原样保存；**`!command` 永不自动执行**（探测上游时遇到会跳过并提示）。明文 key 会直接保存在 `models.json` 中，界面会给出提醒。
+- **外观**：内置 Fluent 主题，跟随系统 / 浅色 / 深色可切换。
+- **网络**：自带代理设置（留空 = 跟随系统），仅用于上游探测和 models.dev 拉取；**不读取 pi 的 `settings.json`**。
+
+## 🚀 运行 / 构建
+
+要求：Windows 10/11，.NET 10 SDK。
+
+```powershell
+# 构建
+dotnet build src/PiWizard/PiWizard.csproj
+
+# 运行测试
+dotnet test tests/PiWizard.Tests/PiWizard.Tests.csproj
+
+# 发布（产物在 publish/，exe 同级即绿色数据目录）
+dotnet publish src/PiWizard/PiWizard.csproj -c Release -o publish
+```
+
+也可以自包含发布（目标机器无需安装 .NET）：
+
+```powershell
+dotnet publish src/PiWizard/PiWizard.csproj -c Release -r win-x64 --self-contained true -o publish
+```
+
+## 📁 数据与目录
+
+所有运行时数据都在**程序所在目录**（exe 同级）：
+
+| 文件 / 目录 | 用途 |
+|---|---|
+| `settings.json` | 便携设置：配置目录、快照保留份数、代理、主题 |
+| `.piwizard-backups/` | `models.json` 历史快照（`models-yyyyMMdd-HHmmss.json`） |
+| `cache/models.dev.json` | models.dev 目录缓存（原始 JSON，7 天有效） |
+
+源码与构建产物分离：`src/PiWizard` 只放源码，`artifacts/` 放构建输出，`publish/` 放发布结果（均已 gitignore）。
+
+## 📂 项目结构
+
+```
+PiWizard/
+├─ Directory.Build.props          # UseArtifactsOutput → artifacts/
+├─ LICENSE                        # MPL-2.0
+├─ src/PiWizard/
+│  ├─ App.xaml(.cs)               # 应用入口、Fluent 主题切换
+│  ├─ MainWindow.xaml(.cs)        # 主窗口：左 Provider 列表 + 右模型/覆盖表格
+│  ├─ UiRows.cs                   # 表格行展示模型
+│  ├─ Dialogs/                    # Provider / 模型编辑、上游列表、智能填充、快照、设置
+│  └─ Core/                       # 文档、校验、上游探测、models.dev 匹配、快照、便携设置
+└─ tests/PiWizard.Tests/          # xUnit 单元测试
+```
+
+## 📄 License
+
+[Mozilla Public License 2.0](LICENSE)（MPL-2.0）

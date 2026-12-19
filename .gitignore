@@ -1,0 +1,8 @@
+artifacts/
+publish/
+.vs/
+.idea/
+*.user
+settings.json
+cache/
+.piwhizard-backups/

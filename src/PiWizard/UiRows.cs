@@ -1,0 +1,63 @@
+using System.Text.Json.Nodes;
+using PiWizard.Core;
+
+namespace PiWizard;
+
+/// <summary>左侧 Provider 列表的展示行。</summary>
+public sealed class ProviderRow
+{
+    public string Id { get; init; } = "";
+    public bool IsBuiltin { get; init; }
+    public int ModelCount { get; init; }
+    public int OverrideCount { get; init; }
+
+    public string Display =>
+        (IsBuiltin ? $"{Id}  [内置]" : Id) + $"  ·  {ModelCount} 模型 / {OverrideCount} 覆盖";
+
+    public override string ToString() => Display;
+}
+
+/// <summary>模型表格 / 覆盖表格的展示行，包装原始 JsonObject（表格只读，编辑走弹窗）。</summary>
+public sealed class ModelRow
+{
+    public JsonObject Node { get; }
+    public string Id { get; }
+    public string Name { get; }
+    public string Context { get; }
+    public string MaxTokens { get; }
+    public string Reasoning { get; }
+    public string Inputs { get; }
+    public string Cost { get; }
+
+    public ModelRow(JsonObject node, string? overrideKey = null)
+    {
+        Node = node;
+        Id = overrideKey ?? J.Str(node, "id") ?? "";
+        Name = J.Str(node, "name") ?? "";
+        Context = J.Long(node, "contextWindow") is long c ? c.ToString("N0") : "—";
+        MaxTokens = J.Long(node, "maxTokens") is long m ? m.ToString("N0") : "—";
+
+        var r = J.Bool(node, "reasoning");
+        Reasoning = r is null ? "默认" : r.Value ? "是" : "否";
+
+        var inputs = J.Array(node, "input");
+        if (inputs is null)
+        {
+            Inputs = "默认";
+        }
+        else
+        {
+            var parts = inputs.OfType<JsonValue>()
+                .Select(v => v.TryGetValue<string>(out var s) ? s : null)
+                .Where(s => s is not null)
+                .Select(s => s == "image" ? "图片" : s == "text" ? "文本" : s!)
+                .ToList();
+            Inputs = parts.Count == 0 ? "（空）" : string.Join("+", parts);
+        }
+
+        var cost = J.Object(node, "cost");
+        Cost = cost is null
+            ? "—"
+            : $"{J.Decimal(cost, "input") ?? 0m} / {J.Decimal(cost, "output") ?? 0m}";
+    }
+}

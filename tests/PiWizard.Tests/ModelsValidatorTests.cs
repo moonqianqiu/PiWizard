@@ -1,0 +1,102 @@
+using System.Text.Json.Nodes;
+using PiWizard.Core;
+
+namespace PiWizard.Tests;
+
+public class ModelsValidatorTests
+{
+    private static JsonObject Parse(string json) => (JsonObject)JsonNode.Parse(json)!;
+
+    [Fact]
+    public void Missing_id_is_error()
+    {
+        var root = Parse("""
+        {"providers":{"p":{"baseUrl":"https://x/v1","api":"openai-completions","models":[{"name":"no id"}]}}}
+        """);
+        var issues = ModelsValidator.Validate(root);
+        Assert.Contains(issues, i => i.IsError && i.Message.Contains("缺少 id"));
+    }
+
+    [Fact]
+    public void Duplicate_ids_are_error()
+    {
+        var root = Parse("""
+        {"providers":{"p":{"baseUrl":"https://x/v1","api":"openai-completions","models":[{"id":"dup"},{"id":"dup"}]}}}
+        """);
+        var issues = ModelsValidator.Validate(root);
+        Assert.Contains(issues, i => i.IsError && i.Message.Contains("重复的模型 id"));
+    }
+
+    [Fact]
+    public void Custom_provider_without_baseUrl_and_api_is_error()
+    {
+        var root = Parse("""
+        {"providers":{"my-proxy":{"models":[{"id":"m1"}]}}}
+        """);
+        var issues = ModelsValidator.Validate(root);
+        Assert.Contains(issues, i => i.IsError && i.Message.Contains("缺少 baseUrl"));
+        Assert.Contains(issues, i => i.IsError && i.Message.Contains("缺少 api"));
+    }
+
+    [Fact]
+    public void Model_level_overrides_satisfy_custom_provider_requirements()
+    {
+        var root = Parse("""
+        {"providers":{"my-proxy":{"models":[{"id":"m1","baseUrl":"https://x/v1","api":"openai-completions"}]}}}
+        """);
+        var issues = ModelsValidator.Validate(root);
+        Assert.DoesNotContain(issues, i => i.IsError);
+    }
+
+    [Fact]
+    public void Builtin_provider_without_baseUrl_is_ok()
+    {
+        var root = Parse("""
+        {"providers":{"openai":{"apiKey":"$OPENAI_API_KEY","models":[{"id":"gpt-x"}]}}}
+        """);
+        var issues = ModelsValidator.Validate(root);
+        Assert.DoesNotContain(issues, i => i.IsError);
+    }
+
+    [Fact]
+    public void Unknown_api_is_warning_not_error()
+    {
+        var root = Parse("""
+        {"providers":{"p":{"baseUrl":"https://x/v1","api":"weird-api","models":[{"id":"m1"}]}}}
+        """);
+        var issues = ModelsValidator.Validate(root);
+        Assert.Contains(issues, i => !i.IsError && i.Message.Contains("未知 api"));
+        Assert.DoesNotContain(issues, i => i.IsError);
+    }
+
+    [Fact]
+    public void Cost_missing_required_fields_is_warning()
+    {
+        var root = Parse("""
+        {"providers":{"p":{"baseUrl":"https://x/v1","api":"openai-completions","models":[{"id":"m1","cost":{"input":1,"output":2}}]}}}
+        """);
+        var issues = ModelsValidator.Validate(root);
+        Assert.Contains(issues, i => !i.IsError && i.Message.Contains("cost 缺少 cacheRead"));
+        Assert.Contains(issues, i => !i.IsError && i.Message.Contains("cost 缺少 cacheWrite"));
+    }
+
+    [Fact]
+    public void ModelOverrides_not_object_is_warning()
+    {
+        var root = Parse("""
+        {"providers":{"openai":{"modelOverrides":{"gpt-x":"oops"}}}}
+        """);
+        var issues = ModelsValidator.Validate(root);
+        Assert.Contains(issues, i => !i.IsError && i.Message.Contains("modelOverrides"));
+    }
+
+    [Fact]
+    public void Input_with_invalid_modality_is_warning()
+    {
+        var root = Parse("""
+        {"providers":{"p":{"baseUrl":"https://x/v1","api":"openai-completions","models":[{"id":"m1","input":["text","audio"]}]}}}
+        """);
+        var issues = ModelsValidator.Validate(root);
+        Assert.Contains(issues, i => !i.IsError && i.Message.Contains("非 text/image"));
+    }
+}
