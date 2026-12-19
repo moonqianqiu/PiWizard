@@ -8,6 +8,7 @@
 
 - Provider、模型列表、内置模型覆盖（`modelOverrides`）都使用表单 + 表格编辑，双击即可修改。
 - 内置模型覆盖：选中内置 Provider 后，点击模型工具栏右侧的「内置模型覆盖」按钮，进入独立弹窗管理。
+- 新建 Provider 时：自定义 ID 默认将 API 填为 `openai-completions`；内置 Provider ID 的 API 默认留空，跟随 pi 内置协议，不覆盖内置配置。手动改过 API 后不会再被自动覆盖。
 - 未选择 Provider 时，右侧显示干净的空状态。
 
 ### 自动定位与手动选择
@@ -40,7 +41,7 @@
 ## 智能填充（双路线）
 
 1. 先探测上游 API 元数据（拿不到元数据时给出明确提示）。
-2. 缺失字段再从 `models.dev` 目录补全：精确 ID → 去掉 `xxx/` 前缀 → 小写 / 分隔符归一化 → 模糊候选，由你手动选择。
+2. 缺失字段再从 `models.dev` 目录补全：精确 ID → 去掉 `xxx/` 前缀 → 小写 / 分隔符归一化 → 模糊候选，由你手动选择。归一化后少于 4 个字符的极短 ID（如 `o1`、`r1`）只做精确 / 归一化匹配，不做模糊或包含匹配。
 
 - 默认**只补空白字段**；勾选「强制覆盖已有值」才会覆盖，并在应用前预览字段级 diff。
 - 目录缓存到程序目录 `cache/models.dev.json`（7 天有效；拉取失败自动退回旧缓存，离线可用）。
@@ -67,8 +68,9 @@ API Key 支持 pi 的三种写法：
 
 - 模型 `id` 必填；非内置 Provider 缺少 `api` / `baseUrl` 报错；重复模型 ID 报错；未知 `api`、`cost` 缺项或为负数、`input` 不是数组或含非法值等给出提醒。
 - 加载 `models.json` 时若存在重复字段名或非法 JSON 会直接报错并停止加载，不会用空白文档覆盖原文件。
-- 保存前自动把旧文件备份到程序目录 `.piwizard-backups/`，保留份数可设置。
-- 「快照」窗口可查看历史并一键回滚；回滚前会把当前文件也快照一份 `pre-restore`。
+- 保存前自动把旧文件备份到程序目录 `.piwizard-backups/<目录名>-<路径哈希前8位>/`，保留份数可设置；每个配置目录独立隔离，切换目录后不会混入其他目录的快照。
+- 旧版散落在 `.piwizard-backups/` 根目录的快照会原样保留，但不自动迁移、不删除、不混入列表。
+- 「快照」窗口只显示当前配置目录的历史并支持一键回滚；回滚前会把当前文件也快照一份 `pre-restore`。
 
 ## 外观与交互
 
@@ -88,7 +90,7 @@ API Key 支持 pi 的三种写法：
 | 文件 / 目录 | 用途 |
 |---|---|
 | `settings.json` | 便携设置：配置目录、快照保留份数、代理、主题 |
-| `.piwizard-backups/` | `models.json` 历史快照（`models-yyyyMMdd-HHmmss.json`） |
+| `.piwizard-backups/<目录名>-<路径哈希>/` | 当前配置目录的 `models.json` 历史快照（`models-yyyyMMdd-HHmmss.json`）；旧版根目录快照保留但不显示 |
 | `cache/models.dev.json` | `models.dev` 目录缓存（原始 JSON，7 天有效） |
 
 源码与构建产物分离：`src/PiWizard` 只放源码，`artifacts/` 放构建输出，`publish/` 放发布结果（均已 gitignore）。

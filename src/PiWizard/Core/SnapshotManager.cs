@@ -1,15 +1,69 @@
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace PiWizard.Core;
 
-/// <summary>快照管理：存放在程序目录的 .piwizard-backups 下，按时间戳命名，可配置保留份数。</summary>
+/// <summary>
+/// 快照管理：存放在程序目录的 .piwizard-backups/&lt;目录名&gt;-&lt;路径哈希&gt;/ 下，按配置目录隔离，
+/// 文件按时间戳命名，可配置保留份数。根目录下的旧版全局快照保留但不混入当前列表。
+/// </summary>
 public sealed class SnapshotManager
 {
+    /// <summary>快照根目录（程序目录下的 .piwizard-backups）。</summary>
+    public string RootPath { get; }
+
+    /// <summary>当前配置目录对应的隔离快照目录。</summary>
     public string DirectoryPath { get; }
 
-    public SnapshotManager(string directoryPath)
+    /// <summary>当前配置目录的隔离目录名（目录名-哈希）。</summary>
+    public string ScopeName { get; }
+
+    public SnapshotManager(string backupRoot, string configDirectory)
     {
-        DirectoryPath = directoryPath;
+        RootPath = backupRoot;
+        ScopeName = BuildScopeName(configDirectory);
+        DirectoryPath = Path.Combine(backupRoot, ScopeName);
+    }
+
+    /// <summary>
+    /// 为配置目录生成稳定且可读的隔离目录名：&lt;目录名&gt;-&lt;规范化路径 SHA-256 前 8 位&gt;。
+    /// 路径比较不区分大小写并忽略末尾分隔符，保证同一目录总是映射到同一个子目录。
+    /// </summary>
+    public static string BuildScopeName(string? configDirectory)
+    {
+        var raw = configDirectory?.Trim() ?? "";
+        string full;
+        try
+        {
+            full = raw.Length == 0 ? "" : Path.GetFullPath(raw);
+        }
+        catch
+        {
+            full = raw;
+        }
+
+        var normalized = full.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        if (normalized.Length == 0 && full.Length > 0) normalized = full;
+        normalized = normalized.ToLowerInvariant();
+
+        var leaf = Path.GetFileName(normalized);
+        if (string.IsNullOrWhiteSpace(leaf)) leaf = "root";
+        var safe = SanitizeLeaf(leaf);
+        if (safe.Length > 32) safe = safe[..32].TrimEnd(' ', '.');
+        if (safe.Length == 0) safe = "config";
+
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(normalized)))[..8].ToLowerInvariant();
+        return $"{safe}-{hash}";
+    }
+
+    private static string SanitizeLeaf(string leaf)
+    {
+        var invalid = Path.GetInvalidFileNameChars();
+        var sb = new StringBuilder(leaf.Length);
+        foreach (var c in leaf)
+            sb.Append(char.IsControl(c) || Array.IndexOf(invalid, c) >= 0 ? '_' : c);
+        return sb.ToString().Trim().TrimEnd('.', ' ');
     }
 
     public IReadOnlyList<FileInfo> List()
@@ -43,7 +97,7 @@ public sealed class SnapshotManager
         return dest;
     }
 
-    /// <summary>只保留最新的 keep 份（keep &lt;= 0 时不做任何事）。</summary>
+    /// <summary>只保留当前配置目录下最新的 keep 份（keep &lt;= 0 时不做任何事）。</summary>
     public void Rotate(int keep)
     {
         if (keep <= 0) return;

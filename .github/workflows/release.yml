@@ -61,6 +61,8 @@ jobs:
         run: dotnet restore tests/PiWizard.Tests/PiWizard.Tests.csproj
 
       - name: Test
+        env:
+          VSTEST_ARTIFACTS_BASE_DIRECTORY: ${{ runner.temp }}
         run: dotnet test tests/PiWizard.Tests/PiWizard.Tests.csproj -c Release --logger "console;verbosity=normal"
 
       - name: Publish framework-dependent single-file build

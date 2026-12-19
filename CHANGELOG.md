@@ -6,6 +6,14 @@
 
 ## [Unreleased]
 
+### Changed
+
+- 新建 Provider 时：内置 Provider ID 不再默认写入 `api: openai-completions`，API 留空跟随 pi 内置协议；自定义 Provider 仍默认填充 `openai-completions`，手动改过 API 后不再被覆盖。
+- 快照按配置目录隔离到 `.piwizard-backups/<目录名>-<路径哈希>/`，轮转与回滚仅作用于当前配置目录；旧版根目录快照保留但不自动迁移、不删除、不混入列表。
+- 升级 `Microsoft.NET.Test.Sdk` 至 `18.13.0`；CI 与 Release 工作流设置 `VSTEST_ARTIFACTS_BASE_DIRECTORY` 避免测试 artifacts 目录提示。
+- 发布工作流改为通过环境变量传递标签与版本号，避免 `workflow_dispatch` 输入直接拼接进脚本。
+- 移除未使用的样式资源（`IconButton`、`FluentTabItem`、`FluentTabControl`、`DialogSubtitle`）。
+
 ### Fixed
 
 - 加载 `models.json` 失败（非法 JSON、根节点非对象、重复字段名等）时不再回退为空白文档，避免保存时覆盖原文件；配置目录不存在时会先检查并加载默认目录中已有的 `models.json`。
@@ -16,11 +24,8 @@
 - 代理地址在设置刷新、上游探测与智能填充前统一校验，非法代理不再导致未处理异常；上游获取增加防重入与配置变更保护。
 - 保存与回滚失败时清理临时文件；快照列表读取失败不再抛出；回滚或切换目录前确认未保存更改，回滚后加载失败时不再保留过期内存文档。
 - 校验器补充 `input` 非数组与 `cost` 负数的提醒；`input: null` 等空值语义与编辑弹窗保持一致。
-
-### Changed
-
-- 发布工作流改为通过环境变量传递标签与版本号，避免 `workflow_dispatch` 输入直接拼接进脚本。
-- 移除未使用的样式资源（`IconButton`、`FluentTabItem`、`FluentTabControl`、`DialogSubtitle`）。
+- 极短模型 ID（如 `o1`、`r1`）不再参与模糊/包含匹配，只保留精确与归一化一致结果。
+- 询问确认弹窗改用中性蓝色问号图标，不再借用成功状态色。
 
 ## [0.3.2] - 2026-12-19
 

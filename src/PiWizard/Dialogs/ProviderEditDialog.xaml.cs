@@ -14,6 +14,8 @@ public partial class ProviderEditDialog : Window
     private readonly JsonObject _working;
     private readonly HashSet<string> _reservedIds;
     private readonly int _initialMode;
+    private readonly bool _isNew;
+    private string _autoApi = "";
 
     public string ProviderId { get; private set; } = "";
     public JsonObject? ResultProvider { get; private set; }
@@ -22,8 +24,10 @@ public partial class ProviderEditDialog : Window
     {
         InitializeComponent();
 
+        _isNew = provider is null;
         _reservedIds = new HashSet<string>(reservedIds, StringComparer.Ordinal);
-        _orig = provider is null ? new JsonObject { ["api"] = "openai-completions" } : (JsonObject)provider.DeepClone();
+        // 新建时不预写 api：内置 Provider 留空才能跟随 pi 内置协议，自定义 Provider 由输入 ID 时动态补默认值
+        _orig = provider is null ? new JsonObject() : (JsonObject)provider.DeepClone();
         _working = (JsonObject)_orig.DeepClone();
 
         Title = existingId is null ? "新建 Provider" : $"编辑 Provider — {existingId}";
@@ -51,6 +55,23 @@ public partial class ProviderEditDialog : Window
         else NoneRadio.IsChecked = true;
 
         UpdateAuthPanels();
+
+        if (_isNew)
+        {
+            ApiBox.Text = "";
+            _autoApi = "";
+            IdBox.TextChanged += IdBox_TextChanged;
+        }
+    }
+
+    private void IdBox_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
+    {
+        if (!_isNew) return;
+        var current = ApiBox.Text;
+        var next = ProviderDefaults.ResolveAutoApi(IdBox.Text, current, _autoApi);
+        if (!string.Equals(next, current, StringComparison.Ordinal))
+            ApiBox.Text = next;
+        _autoApi = ProviderDefaults.AutoApiFor(IdBox.Text);
     }
 
     private int CurrentMode =>

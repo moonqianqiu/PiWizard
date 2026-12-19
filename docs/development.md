@@ -14,6 +14,10 @@ dotnet build src/PiWizard/PiWizard.csproj
 # 运行测试
 dotnet test tests/PiWizard.Tests/PiWizard.Tests.csproj
 
+# 如果本机提示 VSTEST_ARTIFACTS_DIRECTORY 未设置，可先指定测试 artifacts 基线目录
+$env:VSTEST_ARTIFACTS_BASE_DIRECTORY = $env:TEMP
+dotnet test tests/PiWizard.Tests/PiWizard.Tests.csproj
+
 # 框架依赖单文件发布（产物在 publish/，exe 同级即绿色数据目录）
 dotnet publish src/PiWizard/PiWizard.csproj -c Release -r win-x64 `
   -p:SelfContained=false -p:PublishSingleFile=true `

@@ -27,7 +27,7 @@ public partial class MainWindow : Window
     private readonly ICollectionView _providerView;
     private string _providerFilter = "";
 
-    private SnapshotManager Snapshots => new(AppPaths.SnapshotDir);
+    private SnapshotManager Snapshots => new(AppPaths.SnapshotDir, _configDir);
 
     public MainWindow()
     {
@@ -444,7 +444,7 @@ public partial class MainWindow : Window
     {
         if (!ConfirmDiscardIfDirty()) return;
 
-        var dlg = new SnapshotsDialog(_filePath, _settings.SnapshotCount) { Owner = this };
+        var dlg = new SnapshotsDialog(_filePath, _configDir, _settings.SnapshotCount) { Owner = this };
         dlg.ShowDialog();
         if (!dlg.Restored) return;
 
