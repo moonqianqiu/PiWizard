@@ -1,0 +1,109 @@
+<Window x:Class="PiWizard.Dialogs.UpdateMetadataDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="clr-namespace:PiWizard.Ui"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        Title="更新元数据" Width="880" Height="720" MinHeight="560" MinWidth="720"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        WindowStyle="None" ResizeMode="CanResize"
+        Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
+        FontFamily="Segoe UI Variable Text, Microsoft YaHei UI, Segoe UI" FontSize="13"
+        Foreground="{DynamicResource TextFillColorPrimaryBrush}">
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="36" ResizeBorderThickness="6"
+                            GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
+    </shell:WindowChrome.WindowChrome>
+    <Grid Background="Transparent">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="36"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <ui:TitleBar Grid.Row="0" Title="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}"/>
+        <DockPanel Grid.Row="1">
+            <Border DockPanel.Dock="Bottom" Style="{StaticResource DialogFooter}">
+                <Grid>
+                    <CheckBox x:Name="ForceCheck" Content="覆盖已有值（全选可覆盖字段）" VerticalAlignment="Center"
+                              Checked="ForceCheck_Changed" Unchecked="ForceCheck_Changed"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <TextBlock x:Name="ApplySummaryText" VerticalAlignment="Center" Margin="0,0,12,0"
+                                   FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                        <Button Content="取消" Click="Cancel_Click" IsCancel="True" MinWidth="88" Height="34" Margin="0,0,8,0"/>
+                        <Button x:Name="ApplyButton" Content="更新元数据" Click="Apply_Click" IsDefault="True" MinWidth="104" Height="34"
+                                Style="{DynamicResource AccentButtonStyle}"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <Grid Margin="18,12,18,14">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <TextBlock x:Name="TitleText" Style="{StaticResource DialogTitle}" Text="更新元数据"/>
+                <TextBlock x:Name="InfoText" Grid.Row="1" Margin="0,8,0,0" FontSize="12" TextWrapping="Wrap"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+
+                <Grid Grid.Row="2" Margin="0,12,0,0">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <ItemsControl x:Name="GroupsHost">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource CardBorder}" Padding="12,10" Margin="0,0,0,10">
+                                        <StackPanel>
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding ModelId}" FontFamily="{StaticResource MonoFont}"
+                                                           FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                <TextBlock Text="{Binding Summary}" Margin="10,0,0,0" FontSize="12"
+                                                           VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding Status}" Margin="0,5,0,0" FontSize="12" TextWrapping="Wrap"
+                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                       Visibility="{Binding StatusVisibility}"/>
+                                            <DataGrid ItemsSource="{Binding Rows}" Visibility="{Binding RowsVisibility}"
+                                                      Style="{StaticResource FluentDataGrid}" IsReadOnly="False"
+                                                      AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                                                      HeadersVisibility="Column" SelectionUnit="FullRow"
+                                                      RowHeight="38" ColumnHeaderHeight="34" Margin="0,8,0,0">
+                                                <DataGrid.Columns>
+                                                    <DataGridTemplateColumn Header="应用" Width="56">
+                                                        <DataGridTemplateColumn.CellStyle>
+                                                            <Style TargetType="DataGridCell" BasedOn="{StaticResource FluentCell}">
+                                                                <Setter Property="Padding" Value="0"/>
+                                                            </Style>
+                                                        </DataGridTemplateColumn.CellStyle>
+                                                        <DataGridTemplateColumn.CellTemplate>
+                                                            <DataTemplate>
+                                                                <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                                          IsEnabled="{Binding CanSelect}"
+                                                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                            </DataTemplate>
+                                                        </DataGridTemplateColumn.CellTemplate>
+                                                    </DataGridTemplateColumn>
+                                                    <DataGridTextColumn Header="字段" Binding="{Binding Field}" Width="184"
+                                                                        IsReadOnly="True" ElementStyle="{StaticResource CellText}"/>
+                                                    <DataGridTextColumn Header="当前值" Binding="{Binding Current}" Width="*"
+                                                                        IsReadOnly="True" ElementStyle="{StaticResource MutedCellText}"/>
+                                                    <DataGridTextColumn Header="更新后" Binding="{Binding NewValue}" Width="*"
+                                                                        IsReadOnly="True" ElementStyle="{StaticResource CellText}"/>
+                                                    <DataGridTextColumn Header="动作" Binding="{Binding Action}" Width="56"
+                                                                        IsReadOnly="True" ElementStyle="{StaticResource CellText}"/>
+                                                </DataGrid.Columns>
+                                            </DataGrid>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                    <TextBlock x:Name="EmptyText" HorizontalAlignment="Center" VerticalAlignment="Center"
+                               Margin="28" TextWrapping="Wrap" TextAlignment="Center" FontSize="12.5"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               Visibility="Collapsed" IsHitTestVisible="False"/>
+                </Grid>
+            </Grid>
+        </DockPanel>
+    </Grid>
+</Window>

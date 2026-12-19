@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="clr-namespace:PiWizard.Ui"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
-        Title="智能填充" Width="740" Height="680" MinHeight="520" MinWidth="620"
+        Title="智能填充" Width="900" Height="800" MinHeight="620" MinWidth="760"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         WindowStyle="None" ResizeMode="CanResize"
         Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
@@ -13,6 +13,42 @@
         <shell:WindowChrome CaptionHeight="36" ResizeBorderThickness="6"
                             GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
     </shell:WindowChrome.WindowChrome>
+    <Window.Resources>
+        <Style x:Key="SourceTabStyle" TargetType="RadioButton">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Margin" Value="0,0,8,0"/>
+            <Setter Property="Padding" Value="12,6"/>
+            <Setter Property="Background" Value="{DynamicResource ControlFillColorDefaultBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Bd" CornerRadius="8"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              TextElement.Foreground="{TemplateBinding Foreground}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ControlFillColorSecondaryBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
     <Grid Background="Transparent">
         <Grid.RowDefinitions>
             <RowDefinition Height="36"/>
@@ -22,9 +58,11 @@
         <DockPanel Grid.Row="1">
             <Border DockPanel.Dock="Bottom" Style="{StaticResource DialogFooter}">
                 <Grid>
-                    <CheckBox x:Name="ForceCheck" Content="强制覆盖已有值" VerticalAlignment="Center"
+                    <CheckBox x:Name="ForceCheck" Content="覆盖已有值（全选当前页字段）" VerticalAlignment="Center"
                               Checked="ForceCheck_Changed" Unchecked="ForceCheck_Changed"/>
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <TextBlock x:Name="ApplySummaryText" VerticalAlignment="Center" Margin="0,0,12,0"
+                                   FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
                         <Button Content="取消" Click="Cancel_Click" IsCancel="True" MinWidth="88" Height="34" Margin="0,0,8,0"/>
                         <Button x:Name="ApplyButton" Content="应用填充" Click="Apply_Click" IsDefault="True" MinWidth="96" Height="34"
                                 Style="{DynamicResource AccentButtonStyle}"/>
@@ -36,48 +74,121 @@
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
                 <TextBlock x:Name="TitleText" Style="{StaticResource DialogTitle}" Text="智能填充"/>
 
-                <!-- ① 上游 -->
+                <!-- 来源区：顶部标签切换，同一时间只展示一个来源面板 -->
                 <Border Grid.Row="1" Style="{StaticResource CardBorder}" Margin="0,10,0,0" Padding="12,10">
                     <StackPanel>
-                        <TextBlock x:Name="UpstreamStatus" Text="① 上游 API 元数据：等待中…" TextWrapping="Wrap" FontWeight="SemiBold"/>
-                        <TextBlock x:Name="UpstreamDetail" FontSize="12" TextWrapping="Wrap" Margin="0,5,0,0"
-                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                        <Grid>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                <RadioButton x:Name="UpstreamTabButton" Content="上游 API · 等待中…" IsChecked="True"
+                                             GroupName="FillSourceGroup" Style="{StaticResource SourceTabStyle}" Checked="SourceTab_Checked"/>
+                                <RadioButton x:Name="CatalogTabButton" Content="models.dev · 未加载"
+                                             GroupName="FillSourceGroup" Style="{StaticResource SourceTabStyle}" Checked="SourceTab_Checked"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                <Border x:Name="CatalogOverviewCard" Visibility="Collapsed" MaxWidth="320"
+                                        Background="{DynamicResource ChipBackgroundBrush}" CornerRadius="8" Padding="10,5" Margin="0,0,8,0">
+                                    <StackPanel>
+                                        <TextBlock x:Name="CatalogCardTitle" FontSize="12" FontWeight="SemiBold"
+                                                   TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock x:Name="CatalogCardSubtitle" FontSize="11" Margin="0,1,0,0"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                    </StackPanel>
+                                </Border>
+                                <Button x:Name="FindCatalogButton" Content="查找 models.dev" VerticalAlignment="Center"
+                                        Click="FindCatalog_Click" Height="28" Padding="10,0" FontSize="12" Visibility="Collapsed"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- 上游面板 -->
+                        <StackPanel x:Name="UpstreamPanel" Margin="0,8,0,0">
+                            <ItemsControl x:Name="UpstreamMetrics" Visibility="Collapsed">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="{DynamicResource ChipBackgroundBrush}" CornerRadius="6"
+                                                Padding="10,6" Margin="0,0,8,8" MaxWidth="380">
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Label}" FontSize="11"
+                                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                                <TextBlock Text="{Binding Value}" FontSize="12.5" FontWeight="SemiBold"
+                                                           TextWrapping="Wrap" Margin="0,1,0,0"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock x:Name="UpstreamEmptyText" FontSize="12" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" Visibility="Collapsed"/>
+                        </StackPanel>
+
+                        <!-- models.dev 面板 -->
+                        <StackPanel x:Name="CatalogPanel" Margin="0,8,0,0" Visibility="Collapsed">
+                            <Grid x:Name="CatalogSearchHost" Visibility="Collapsed">
+                                <TextBox x:Name="CandidateSearchBox" Padding="31,6,8,6" Height="32"
+                                         TextChanged="CandidateSearch_TextChanged" ToolTip="按 Provider / 模型 ID / 名称过滤"/>
+                                <TextBlock Text="&#xE721;" Style="{StaticResource IconGlyph}" FontSize="13" Margin="11,0,0,0"
+                                           HorizontalAlignment="Left" IsHitTestVisible="False"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                <TextBlock x:Name="CandidateSearchPlaceholder" Text="搜索 Provider / 模型 ID / 名称"
+                                           Margin="33,0,8,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                            </Grid>
+                            <ListBox x:Name="CandidateList" Margin="0,8,0,0" MaxHeight="198" Visibility="Collapsed"
+                                     Style="{StaticResource FluentListBox}" ItemContainerStyle="{StaticResource FluentListItem}"
+                                     SelectionChanged="CandidateList_SelectionChanged" DisplayMemberPath="Display"/>
+                            <TextBlock x:Name="CatalogEmptyText" Margin="0,8,0,0" FontSize="12" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" Visibility="Collapsed"/>
+                        </StackPanel>
                     </StackPanel>
                 </Border>
 
-                <!-- ② models.dev -->
-                <Border Grid.Row="2" Style="{StaticResource CardBorder}" Margin="0,8,0,0" Padding="12,10">
-                    <StackPanel>
-                        <TextBlock x:Name="CatalogStatus" Text="② models.dev：等待中…" TextWrapping="Wrap" FontWeight="SemiBold"/>
-                        <ListBox x:Name="CandidateList" Margin="0,8,0,0" Height="120"
-                                 Style="{StaticResource FluentListBox}" ItemContainerStyle="{StaticResource FluentListItem}"
-                                 SelectionChanged="CandidateList_SelectionChanged" DisplayMemberPath="Display"/>
-                    </StackPanel>
-                </Border>
-
-                <TextBlock Grid.Row="3" Margin="0,10,0,6" Style="{StaticResource FieldLabel}"
-                           Text="填充预览"/>
-
-                <Border Grid.Row="4" Style="{StaticResource CardBorder}" Padding="2">
-                    <DataGrid x:Name="PlanGrid" Style="{StaticResource FluentDataGrid}">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="字段" Binding="{Binding Field}" Width="160"
-                                                ElementStyle="{StaticResource CellText}"/>
-                            <DataGridTextColumn Header="当前值" Binding="{Binding Current}" Width="*"
-                                                ElementStyle="{StaticResource MutedCellText}"/>
-                            <DataGridTextColumn Header="候选值" Binding="{Binding NewValue}" Width="*"
-                                                ElementStyle="{StaticResource CellText}"/>
-                            <DataGridTextColumn Header="动作" Binding="{Binding Action}" Width="130"
-                                                ElementStyle="{StaticResource CellText}"/>
-                        </DataGrid.Columns>
-                    </DataGrid>
+                <Border Grid.Row="2" Margin="0,10,0,0" Style="{StaticResource CardBorder}" Padding="2">
+                    <Grid>
+                        <DataGrid x:Name="PlanGrid" Style="{StaticResource FluentDataGrid}" IsReadOnly="False"
+                                  AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                                  HeadersVisibility="Column" SelectionUnit="FullRow">
+                            <DataGrid.Columns>
+                                <DataGridTemplateColumn Header="应用" Width="56">
+                                    <DataGridTemplateColumn.CellStyle>
+                                        <Style TargetType="DataGridCell" BasedOn="{StaticResource FluentCell}">
+                                            <Setter Property="Padding" Value="0"/>
+                                        </Style>
+                                    </DataGridTemplateColumn.CellStyle>
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                      IsEnabled="{Binding CanSelect}"
+                                                      HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="字段" Binding="{Binding Field}" Width="188" IsReadOnly="True"
+                                                    ElementStyle="{StaticResource CellText}"/>
+                                <DataGridTextColumn Header="当前值" Binding="{Binding Current}" Width="*" IsReadOnly="True"
+                                                    ElementStyle="{StaticResource MutedCellText}"/>
+                                <DataGridTextColumn Header="更新后" Binding="{Binding NewValue}" Width="*" IsReadOnly="True"
+                                                    ElementStyle="{StaticResource CellText}"/>
+                                <DataGridTextColumn Header="来源" Binding="{Binding Source}" Width="108" IsReadOnly="True"
+                                                    ElementStyle="{StaticResource MutedCellText}"/>
+                                <DataGridTextColumn Header="动作" Binding="{Binding Action}" Width="58" IsReadOnly="True"
+                                                    ElementStyle="{StaticResource CellText}"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <TextBlock x:Name="PreviewEmptyText" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Margin="28" TextWrapping="Wrap" TextAlignment="Center" FontSize="12.5"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                   Visibility="Collapsed" IsHitTestVisible="False"/>
+                    </Grid>
                 </Border>
             </Grid>
         </DockPanel>

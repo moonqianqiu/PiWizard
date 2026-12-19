@@ -274,8 +274,6 @@ public partial class MainWindow : Window
         RightEmptyPanel.Visibility = Visibility.Collapsed;
 
         ProviderTitle.Text = pid;
-        ProviderHint.Visibility = Visibility.Collapsed;
-        SummaryPanel.Visibility = Visibility.Visible;
         var isBuiltin = BuiltinProviders.IsBuiltin(pid);
         BuiltinBadge.Visibility = isBuiltin ? Visibility.Visible : Visibility.Collapsed;
 
@@ -290,9 +288,7 @@ public partial class MainWindow : Window
         OverridesButton.Visibility = showOverrides ? Visibility.Visible : Visibility.Collapsed;
         OverridesButtonText.Text = (isBuiltin ? "内置模型覆盖" : "模型覆盖") + $" ({oc})";
 
-        SummaryApiText.Text = "api · " + api;
         SummaryBaseUrlText.Text = "baseUrl · " + baseUrl;
-        SummaryKeyText.Text = "key · " + key;
         SummaryBaseUrlText.ToolTip = baseUrl;
         StatModels.Text = mc.ToString();
         StatOverrides.Text = oc.ToString();
@@ -701,6 +697,8 @@ public partial class MainWindow : Window
             live["models"] = arr;
         }
 
+        var (complete, incomplete, none) = MetaCompleteness.CountByKind(toAdd.Select(MetaCompleteness.Evaluate));
+
         foreach (var m in toAdd)
         {
             var node = new JsonObject { ["id"] = m.Id };
@@ -711,8 +709,20 @@ public partial class MainWindow : Window
 
         MarkDirty();
         RefreshAll(pid);
+
+        // 添加后选中并滚动到新增模型，方便在长列表里立刻定位
+        var addedIds = new HashSet<string>(toAdd.Select(m => m.Id), StringComparer.Ordinal);
+        var addedRows = _modelRows.Where(r => addedIds.Contains(r.Id)).ToList();
+        if (addedRows.Count > 0)
+        {
+            ModelGrid.SelectedItems.Clear();
+            foreach (var r in addedRows) ModelGrid.SelectedItems.Add(r);
+            ModelGrid.UpdateLayout();
+            ModelGrid.ScrollIntoView(addedRows[0]);
+        }
+
         var skipped = selected.Count - toAdd.Count;
-        SetStatus($"已从上游添加 {toAdd.Count} 个模型" +
+        SetStatus($"已从上游添加并选中 {toAdd.Count} 个模型（元数据完整 {complete}、不全 {incomplete}、无元数据 {none}）" +
                   (skipped > 0 ? $"（跳过 {skipped} 个已存在模型）" : "") +
                   $"（上游共 {result.Models.Count} 个，原已配置 {configured.Count} 个）");
     }
@@ -726,18 +736,40 @@ public partial class MainWindow : Window
         var selected = ModelGrid.SelectedItems.OfType<ModelRow>().ToList();
         if (selected.Count != 1)
         {
-            MessageDialog.Show(this, "请先在模型列表里选中 1 个模型。", "智能填充", MessageKind.Info);
+            MessageDialog.Show(this, "请先在模型列表里选中 1 个模型。\n（要给多个模型批量刷新元数据，请用工具栏的「更新元数据」。）", "智能填充", MessageKind.Info);
             return;
         }
 
         var row = selected[0];
         var dlg = new FillDialog(pid, prov, row.Node, row.Id) { Owner = this };
-        if (dlg.ShowDialog() != true || dlg.ResultMeta is null) return;
+        if (dlg.ShowDialog() != true) return;
 
-        ModelMetaApplier.Apply(row.Node, dlg.ResultMeta, dlg.ForceOverwrite);
+        var applied = dlg.ApplyTo(row.Node);
+        if (applied == 0) return;
         MarkDirty();
         RefreshAll(pid);
-        SetStatus($"已为 \"{row.Id}\" 填充元数据（{(dlg.ForceOverwrite ? "强制覆盖" : "只补空白字段")}）");
+        SetStatus($"已为 \"{row.Id}\" 更新 {applied} 个字段（{string.Join("、", dlg.SelectedKeys)}；记得点保存）");
+    }
+
+    private void UpdateMetadata_Click(object sender, RoutedEventArgs e)
+    {
+        var pid = CurrentProviderId;
+        var prov = CurrentProvider;
+        if (pid is null || prov is null) return;
+
+        var selected = ModelGrid.SelectedItems.OfType<ModelRow>().ToList();
+        if (selected.Count == 0)
+        {
+            MessageDialog.Show(this, "请先在模型列表里选中至少 1 个模型（支持多选），再从上游更新元数据。", "更新元数据", MessageKind.Info);
+            return;
+        }
+
+        var dlg = new UpdateMetadataDialog(pid, prov, selected) { Owner = this };
+        if (dlg.ShowDialog() != true || dlg.AppliedFields == 0) return;
+
+        MarkDirty();
+        RefreshAll(pid);
+        SetStatus($"已更新 {dlg.AppliedModels} 个模型、{dlg.AppliedFields} 个字段（只来自上游；记得点保存）");
     }
 
     private static IEnumerable<string> ModelIds(JsonNode? models, JsonObject? exclude = null)

@@ -13,6 +13,43 @@
         <shell:WindowChrome CaptionHeight="36" ResizeBorderThickness="6"
                             GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
     </shell:WindowChrome.WindowChrome>
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility"/>
+        <Style x:Key="LevelChipStyle" TargetType="ToggleButton">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Margin" Value="0,0,6,6"/>
+            <Setter Property="Padding" Value="11,5"/>
+            <Setter Property="Background" Value="{DynamicResource ControlFillColorDefaultBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="Bd" CornerRadius="14"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              TextElement.Foreground="{TemplateBinding Foreground}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ControlFillColorSecondaryBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
     <Grid Background="Transparent">
         <Grid.RowDefinitions>
             <RowDefinition Height="36"/>
@@ -50,32 +87,37 @@
                             <TextBlock Text="显示名称 name" Style="{StaticResource FieldLabel}" Margin="0,10,0,5"/>
                             <TextBox x:Name="NameBox"/>
 
-                            <Grid x:Name="ApiPanel" Margin="0,10,0,0">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="200"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Margin="0,0,10,0">
-                                    <TextBlock Text="API 覆盖（留空 = 继承 Provider）" Style="{StaticResource FieldLabel}"/>
-                                    <ComboBox x:Name="ApiBox" IsEditable="True">
-                                        <ComboBox.GroupStyle>
-                                            <GroupStyle>
-                                                <GroupStyle.HeaderTemplate>
-                                                    <DataTemplate>
-                                                        <TextBlock Text="{Binding Name}" FontSize="11" FontWeight="SemiBold"
-                                                                   Margin="8,5,8,2"
-                                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                                    </DataTemplate>
-                                                </GroupStyle.HeaderTemplate>
-                                            </GroupStyle>
-                                        </ComboBox.GroupStyle>
-                                    </ComboBox>
-                                </StackPanel>
-                                <StackPanel Grid.Column="1">
-                                    <TextBlock Text="Base URL 覆盖（留空 = 继承 Provider）" Style="{StaticResource FieldLabel}"/>
-                                    <TextBox x:Name="BaseUrlBox"/>
-                                </StackPanel>
-                            </Grid>
+                            <Expander x:Name="ConnectionExpander" Header="高级连接覆盖（可选，留空继承 Provider）"
+                                      IsExpanded="False" Margin="0,10,0,0">
+                                <Grid x:Name="ApiPanel" Margin="0,8,0,2">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="200"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Margin="0,0,10,0">
+                                        <TextBlock Text="API 覆盖" Style="{StaticResource FieldLabel}"
+                                                   ToolTip="留空 = 继承 Provider"/>
+                                        <ComboBox x:Name="ApiBox" IsEditable="True" ToolTip="留空 = 继承 Provider">
+                                            <ComboBox.GroupStyle>
+                                                <GroupStyle>
+                                                    <GroupStyle.HeaderTemplate>
+                                                        <DataTemplate>
+                                                            <TextBlock Text="{Binding Name}" FontSize="11" FontWeight="SemiBold"
+                                                                       Margin="8,5,8,2"
+                                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                                        </DataTemplate>
+                                                    </GroupStyle.HeaderTemplate>
+                                                </GroupStyle>
+                                            </ComboBox.GroupStyle>
+                                        </ComboBox>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock Text="Base URL 覆盖" Style="{StaticResource FieldLabel}"
+                                                   ToolTip="留空 = 继承 Provider"/>
+                                        <TextBox x:Name="BaseUrlBox" ToolTip="留空 = 继承 Provider"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Expander>
                         </StackPanel>
                     </Border>
 
@@ -94,24 +136,93 @@
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="Auto"/>
                                     <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
                                 </Grid.RowDefinitions>
 
                                 <TextBlock Text="上下文窗口" VerticalAlignment="Center"/>
-                                <TextBox x:Name="ContextBox" Grid.Column="1" Margin="0,0,12,8" ToolTip="contextWindow"/>
+                                <TextBox x:Name="ContextBox" Grid.Column="1" Margin="0,0,12,8"
+                                         VerticalAlignment="Center" VerticalContentAlignment="Center" ToolTip="contextWindow"/>
 
                                 <TextBlock Text="最大输出" Grid.Column="2" VerticalAlignment="Center"/>
-                                <TextBox x:Name="MaxTokensBox" Grid.Column="3" ToolTip="maxTokens"/>
+                                <TextBox x:Name="MaxTokensBox" Grid.Column="3" Margin="0,0,0,8"
+                                         VerticalAlignment="Center" VerticalContentAlignment="Center" ToolTip="maxTokens"/>
 
                                 <TextBlock Text="推理 reasoning" Grid.Row="1" VerticalAlignment="Center"/>
                                 <CheckBox x:Name="ReasoningBox" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3"
                                           IsThreeState="True" Content="支持思考"
-                                          ToolTip="未勾选 = false，勾选 = true，半选 = 不写入"
+                                          ToolTip="未勾选 = false（不支持思考），勾选 = true（支持思考），半选 = 不写入（未设置）"
                                           VerticalAlignment="Center" Margin="0,2,0,8"/>
 
                                 <TextBlock Text="输入模态 input" Grid.Row="2" VerticalAlignment="Center"/>
                                 <StackPanel Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="3" Orientation="Horizontal">
                                     <CheckBox x:Name="TextInputBox" Content="文本 text" Margin="0,0,18,0"/>
                                     <CheckBox x:Name="ImageInputBox" Content="图片 image"/>
+                                </StackPanel>
+
+                                <StackPanel x:Name="ReasoningLevelsPanel" Grid.Row="3" Grid.ColumnSpan="4"
+                                            Margin="0,10,0,0" Visibility="Collapsed">
+                                    <Border Height="1" Background="{DynamicResource DividerStrokeColorDefaultBrush}" Margin="0,0,0,8"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="推理档位" FontSize="12" VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                            <TextBlock x:Name="ThinkingSummaryText" Margin="10,0,0,0" FontSize="12"
+                                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+                                            <Button x:Name="ResetThinkingButton" Content="恢复默认" Click="ResetThinking_Click"
+                                                    Height="28" Padding="10,0" FontSize="12" Visibility="Collapsed"/>
+                                            <Button x:Name="ToggleThinkingEditorButton" Content="手动配置" Click="ToggleThinkingEditor_Click"
+                                                    Height="28" Padding="10,0" FontSize="12" Margin="6,0,0,0"/>
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <StackPanel x:Name="ThinkingEditorPanel" Visibility="Collapsed" Margin="0,8,0,0">
+                                        <ItemsControl x:Name="ThinkingLevelsHost">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <WrapPanel/>
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <ToggleButton Content="{Binding Label}" ToolTip="{Binding Hint}"
+                                                                  IsChecked="{Binding Selected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                                  Style="{StaticResource LevelChipStyle}"/>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+
+                                        <Expander x:Name="ThinkingAdvancedExpander" Header="高级：自定义发送值"
+                                                  IsExpanded="False" Margin="0,2,0,0">
+                                            <StackPanel Margin="0,6,0,2">
+                                                <TextBlock Text="留空 = 使用默认发送值；只对已启用档位生效。"
+                                                           FontSize="11" Margin="0,0,0,6" TextWrapping="Wrap"
+                                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                                <ItemsControl x:Name="ThinkingValuesHost">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Grid Margin="0,0,0,6"
+                                                                  Visibility="{Binding Selected, Converter={StaticResource BoolToVisibility}}">
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="104"/>
+                                                                    <ColumnDefinition Width="*"/>
+                                                                </Grid.ColumnDefinitions>
+                                                                <TextBlock Text="{Binding Label}" VerticalAlignment="Center" FontSize="12"/>
+                                                                <TextBox Grid.Column="1" Height="30"
+                                                                         Text="{Binding CustomValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                                         ToolTip="{Binding Hint}"/>
+                                                            </Grid>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                        </Expander>
+                                    </StackPanel>
                                 </StackPanel>
                             </Grid>
                         </StackPanel>
@@ -153,10 +264,6 @@
                     <Border Style="{StaticResource CardBorder}" Padding="14,8" Margin="0,10,0,0">
                         <Expander Header="高级 JSON" IsExpanded="False">
                             <StackPanel Margin="0,6,0,4">
-                                <TextBlock Text="thinkingLevelMap" Style="{StaticResource FieldLabel}" Margin="0,8,0,4"/>
-                                <TextBox x:Name="AdvThinkingLevelMap" Height="52" AcceptsReturn="True" FontFamily="{StaticResource MonoFont}" FontSize="12.5"
-                                         TextWrapping="NoWrap" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"/>
-
                                 <TextBlock Text="inputLimits" Style="{StaticResource FieldLabel}" Margin="0,8,0,4"/>
                                 <TextBox x:Name="AdvInputLimits" Height="52" AcceptsReturn="True" FontFamily="{StaticResource MonoFont}" FontSize="12.5"
                                          TextWrapping="NoWrap" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"/>

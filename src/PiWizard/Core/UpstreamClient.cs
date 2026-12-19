@@ -3,7 +3,20 @@ using System.Text.Json.Nodes;
 
 namespace PiWizard.Core;
 
-public sealed record UpstreamModel(string Id, string? Name, ModelMetadata? Meta);
+public sealed record UpstreamModel(string Id, string? Name, ModelMetadata? Meta)
+{
+    /// <summary>用于填充 / 更新预览的完整元数据：把上游单独的 name 字段合入，并由档位映射补齐 reasoning。</summary>
+    public ModelMetadata? EffectiveMeta
+    {
+        get
+        {
+            var meta = Meta ?? new ModelMetadata();
+            if (!string.IsNullOrWhiteSpace(Name)) meta = meta with { Name = Name };
+            if (meta.Reasoning is null && meta.ThinkingLevelMap is not null) meta = meta with { Reasoning = true };
+            return meta.HasAny ? meta : null;
+        }
+    }
+}
 
 public sealed record UpstreamResult(bool Success, string? Error, IReadOnlyList<UpstreamModel> Models)
 {
@@ -125,15 +138,30 @@ public static class UpstreamClient
         var maxTok = FirstLong(o, "max_completion_tokens", "max_output_tokens", "maxCompletionTokens", "output_token_limit", "outputTokenLimit");
         if (maxTok is null && top is not null) maxTok = FirstLong(top, "max_completion_tokens", "max_output_tokens");
 
-        var reasoning = J.ToBool(o["reasoning"]);
+        var thinkingMap = ExtractThinkingMap(o);
+        var reasoningNode = o["reasoning"];
+        var reasoning = J.ToBool(reasoningNode);
+        if (reasoning is null && reasoningNode is JsonObject robj)
+            reasoning = J.ToBool(robj["supported"]) ?? true;
         if (reasoning is null && o["capabilities"] is JsonObject cap)
+        {
             reasoning = J.ToBool(cap["reasoning"]);
+            if (reasoning is null && cap["reasoning_options"] is JsonArray capOpts && capOpts.Count > 0)
+                reasoning = true;
+        }
         if (reasoning is null && o["supported_parameters"] is JsonArray sp &&
             sp.OfType<JsonValue>().Any(v => v.TryGetValue<string>(out var ps) &&
                 ps is "reasoning" or "reasoning_effort" or "include_reasoning" or "thinking"))
         {
             reasoning = true;
         }
+        if (reasoning is null && thinkingMap is not null) reasoning = true;
+
+        var toggleOnly = reasoning == true
+                         && thinkingMap is null
+                         && !SupportsEffortParameter(o)
+                         && (HasToggleOnlyOptions(o) || HasExplicitEmptyLevelArrays(o));
+        if (toggleOnly) thinkingMap = ReasoningLevelMapper.CreateToggleOnlyMap();
 
         var modalities = (o["architecture"] as JsonObject)?["input_modalities"] as JsonArray
                          ?? (o["modalities"] as JsonObject)?["input"] as JsonArray
@@ -151,6 +179,8 @@ public static class UpstreamClient
             ContextWindow = ctx,
             MaxTokens = maxTok,
             Reasoning = reasoning,
+            ThinkingLevelMap = thinkingMap,
+            ReasoningToggleOnly = toggleOnly,
             Input = input,
             CostInput = ci,
             CostOutput = co,
@@ -158,6 +188,135 @@ public static class UpstreamClient
             CostCacheWrite = cw,
         };
     }
+
+    /// <summary>
+    /// 尽量识别上游模型对象里的推理档位描述：直接 thinkingLevelMap、reasoning_options、
+    /// 常见档位数组以及 capabilities 下的同名字段。识别不到时返回 null（后续不覆盖现有配置）。
+    /// </summary>
+    private static Dictionary<string, string?>? ExtractThinkingMap(JsonObject o) =>
+        FromDirectOrOptions(o["thinkingLevelMap"], o["reasoning_options"])
+        ?? FromEffortArrays(o)
+        ?? FromNestedReasoningObject(o["reasoning"])
+        ?? FromNestedObject(o["capabilities"])
+        ?? FromNestedObject(o["capability"]);
+
+    private static Dictionary<string, string?>? FromDirectOrOptions(JsonNode? direct, JsonNode? options) =>
+        ReasoningLevelMapper.FromThinkingLevelMapNode(direct) ?? ReasoningLevelMapper.FromReasoningOptions(options);
+
+    private static readonly string[] EffortArrayKeys = { "reasoning_effort_levels", "reasoning_efforts", "supported_reasoning_efforts", "reasoning_levels", "supported_reasoning_levels", "thinking_levels" };
+
+    private static Dictionary<string, string?>? FromEffortArrays(JsonObject o)
+    {
+        foreach (var key in EffortArrayKeys)
+        {
+            if (o[key] is not JsonArray arr) continue;
+            var values = ReadStringArray(arr);
+            var map = ReasoningLevelMapper.FromEffortValues(values);
+            if (map is not null) return map;
+        }
+        return null;
+    }
+
+    private static bool SupportsEffortParameter(JsonObject o)
+    {
+        if (o["supported_parameters"] is not JsonArray sp) return false;
+        return sp.OfType<JsonValue>().Any(v => v.TryGetValue<string>(out var ps) &&
+            ps is "reasoning_effort" or "reasoning.effort" or "reasoning_efforts" or "thinking_level" or "reasoning_level" or "thinking_budget" or "reasoning_max_tokens");
+    }
+
+    private static readonly string[] NestedReasoningArrayKeys = { "levels", "efforts", "values" };
+
+    private static bool HasToggleOnlyOptions(JsonObject o)
+    {
+        if (ReasoningLevelMapper.IsToggleOnlyReasoningOptions(o["reasoning_options"])) return true;
+        foreach (var (container, _) in NestedContainers(o))
+        {
+            if (ReasoningLevelMapper.IsToggleOnlyReasoningOptions(container["reasoning_options"] ?? container["options"]))
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>按解析器支持的嵌套路径遍历 capabilities / capability / reasoning 子对象。</summary>
+    private static IEnumerable<(JsonObject Obj, bool IsReasoning)> NestedContainers(JsonObject root)
+    {
+        var pending = new Stack<(JsonObject Obj, bool IsReasoning)>();
+        void Push(JsonNode? node, bool isReasoning)
+        {
+            if (node is JsonObject obj) pending.Push((obj, isReasoning));
+        }
+
+        Push(root["reasoning"], true);
+        Push(root["capabilities"], false);
+        Push(root["capability"], false);
+
+        while (pending.Count > 0)
+        {
+            var container = pending.Pop();
+            yield return container;
+            Push(container.Obj["reasoning"], true);
+            Push(container.Obj["capabilities"], false);
+            Push(container.Obj["capability"], false);
+        }
+    }
+
+    /// <summary>上游明确给出档位列表字段，但其中没有任何有效档位值（例如 "reasoning_levels": []）。</summary>
+    private static bool HasExplicitEmptyLevelArrays(JsonObject o)
+    {
+        var sawArray = false;
+        if (!CheckLevelArrays(o, includeReasoningLists: false, ref sawArray)) return false;
+        foreach (var (obj, isReasoning) in NestedContainers(o))
+        {
+            if (!CheckLevelArrays(obj, isReasoning, ref sawArray)) return false;
+        }
+        return sawArray;
+    }
+
+    private static bool CheckLevelArrays(JsonObject obj, bool includeReasoningLists, ref bool sawArray)
+    {
+        IEnumerable<string> keys = includeReasoningLists
+            ? EffortArrayKeys.Concat(NestedReasoningArrayKeys)
+            : EffortArrayKeys;
+        foreach (var key in keys)
+        {
+            if (obj[key] is not JsonArray arr) continue;
+            sawArray = true;
+            if (ReadStringArray(arr).Count > 0) return false;
+        }
+        return true;
+    }
+
+    private static Dictionary<string, string?>? FromNestedReasoningObject(JsonNode? node)
+    {
+        if (node is not JsonObject obj) return null;
+        if (FromNestedObject(obj) is { } nested) return nested;
+        foreach (var key in NestedReasoningArrayKeys)
+        {
+            if (FromStringListProperty(obj, key) is { } map) return map;
+        }
+        return null;
+    }
+
+    private static Dictionary<string, string?>? FromNestedObject(JsonNode? node)
+    {
+        if (node is not JsonObject obj) return null;
+        return FromDirectOrOptions(obj["thinkingLevelMap"], obj["reasoning_options"] ?? obj["options"])
+               ?? FromNestedReasoningObject(obj["reasoning"])
+               ?? FromEffortArrays(obj);
+    }
+
+    private static Dictionary<string, string?>? FromStringListProperty(JsonObject o, string key)
+    {
+        if (o[key] is not JsonArray arr) return null;
+        return ReasoningLevelMapper.FromEffortValues(ReadStringArray(arr));
+    }
+
+    private static List<string> ReadStringArray(JsonArray arr) =>
+        arr.OfType<JsonValue>()
+            .Select(v => v.TryGetValue<string>(out var s) ? s : null)
+            .Where(s => !string.IsNullOrWhiteSpace(s))
+            .Select(s => s!)
+            .ToList();
 
     // ---------- Anthropic ----------
 
@@ -188,7 +347,8 @@ public static class UpstreamClient
                 if (item is not JsonObject o) continue;
                 var id = J.Str(o, "id");
                 if (string.IsNullOrWhiteSpace(id)) continue;
-                list.Add(new UpstreamModel(id!, DisplayNameOrNull(id!, J.Str(o, "display_name")), null));
+                var meta = ExtractOpenAiMeta(o);
+                list.Add(new UpstreamModel(id!, DisplayNameOrNull(id!, J.Str(o, "display_name")), meta is { HasAny: true } ? meta : null));
             }
 
             var hasMore = ro["has_more"] is JsonValue hv && hv.TryGetValue<bool>(out var hb) && hb;
@@ -242,8 +402,9 @@ public static class UpstreamClient
 
                 var ctx = FirstLong(m, "inputTokenLimit");
                 var maxTok = FirstLong(m, "outputTokenLimit");
-                var meta = ctx is not null || maxTok is not null
-                    ? new ModelMetadata { ContextWindow = ctx, MaxTokens = maxTok }
+                var (reasoning, thinkingMap, toggleOnly) = ReasoningLevelMapper.ResolveReasoning(J.ToBool(m["reasoning"]), m["reasoning_options"]);
+                var meta = ctx is not null || maxTok is not null || reasoning is not null || thinkingMap is not null
+                    ? new ModelMetadata { ContextWindow = ctx, MaxTokens = maxTok, Reasoning = reasoning, ThinkingLevelMap = thinkingMap, ReasoningToggleOnly = toggleOnly }
                     : null;
                 list.Add(new UpstreamModel(id, DisplayNameOrNull(id, J.Str(m, "displayName")), meta));
             }

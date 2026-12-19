@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="clr-namespace:PiWizard.Ui"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
-        Title="从上游获取" Width="660" Height="620" MinHeight="440" MinWidth="520"
+        Title="从上游添加模型" Width="660" Height="620" MinHeight="440" MinWidth="520"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         WindowStyle="None" ResizeMode="CanResize"
         Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
@@ -57,7 +57,7 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <Grid>
-                        <TextBox x:Name="SearchBox" TextChanged="Filter_Changed" Padding="31,6,8,6" ToolTip="按 ID / 名称过滤"/>
+                        <TextBox x:Name="SearchBox" TextChanged="Filter_Changed" Padding="31,6,8,6" ToolTip="按 ID / 名称 / 元数据状态（完整 / 不全 / 无元数据）过滤"/>
                         <TextBlock Text="&#xE721;" Style="{StaticResource IconGlyph}" FontSize="13" Margin="11,0,0,0"
                                    HorizontalAlignment="Left" IsHitTestVisible="False"
                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
@@ -72,9 +72,22 @@
                         <ListBox.ItemTemplate>
                             <DataTemplate>
                                 <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay}" IsEnabled="{Binding CanCheck}"
-                                          VerticalContentAlignment="Center">
-                                    <TextBlock Text="{Binding Display}" TextWrapping="Wrap"/>
+                                          VerticalContentAlignment="Center" HorizontalContentAlignment="Stretch">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Display}" TextWrapping="Wrap"/>
+                                        <TextBlock x:Name="StatusText" Text="{Binding MetaStatusText}" FontSize="11.5"
+                                                   Margin="0,2,0,0" TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                    </StackPanel>
                                 </CheckBox>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding MetaStatusKind}" Value="Complete">
+                                        <Setter TargetName="StatusText" Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding MetaStatusKind}" Value="Incomplete">
+                                        <Setter TargetName="StatusText" Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}"/>
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>

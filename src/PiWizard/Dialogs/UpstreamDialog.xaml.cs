@@ -14,6 +14,9 @@ public partial class UpstreamDialog : Window
         public required UpstreamModel Model { get; init; }
         public bool IsConfigured { get; init; }
         public string Display { get; init; } = "";
+        public string MetaStatusText { get; init; } = "";
+        public string MetaStatusKind { get; init; } = nameof(MetaCompletenessKind.None);
+        public string SearchText { get; init; } = "";
 
         public bool CanCheck => !IsConfigured;
 
@@ -37,13 +40,15 @@ public partial class UpstreamDialog : Window
     public UpstreamDialog(string providerId, IReadOnlyList<UpstreamModel> models, IReadOnlyList<string> configuredIds)
     {
         InitializeComponent();
-        Title = $"从上游获取 — {providerId}";
+        Title = $"从上游添加模型 — {providerId}";
 
         var configured = new HashSet<string>(configuredIds, StringComparer.Ordinal);
         var upstreamIds = new HashSet<string>(models.Select(m => m.Id), StringComparer.Ordinal);
         var orphans = configuredIds.Where(id => !upstreamIds.Contains(id)).ToList();
+        var assessments = models.Select(MetaCompleteness.Evaluate).ToList();
+        var (complete, incomplete, none) = MetaCompleteness.CountByKind(assessments);
 
-        SummaryText.Text = $"上游返回 {models.Count} 个模型；当前已配置 {configuredIds.Count} 个";
+        SummaryText.Text = $"上游返回 {models.Count} 个模型（元数据完整 {complete} · 不全 {incomplete} · 无元数据 {none}）；当前已配置 {configuredIds.Count} 个";
 
         if (orphans.Count > 0)
         {
@@ -51,14 +56,21 @@ public partial class UpstreamDialog : Window
             OrphanText.Text = $"⚠ 已配置但上游列表中没有的模型（{orphans.Count} 个）：\n" + string.Join("\n", orphans.Select(o => "  • " + o));
         }
 
-        _rows = models.Select(m =>
+        _rows = models.Select((m, i) =>
         {
-            var hasMeta = m.Meta is { HasAny: true };
+            var assessment = assessments[i];
             var display = m.Id
                           + (string.IsNullOrWhiteSpace(m.Name) || m.Name == m.Id ? "" : $"  —  {m.Name}")
-                          + (configured.Contains(m.Id) ? "   [已配置]" : "")
-                          + (hasMeta ? "   ⚡有元数据" : "");
-            return new Row { Model = m, IsConfigured = configured.Contains(m.Id), Display = display };
+                          + (configured.Contains(m.Id) ? "   [已配置]" : "");
+            return new Row
+            {
+                Model = m,
+                IsConfigured = configured.Contains(m.Id),
+                Display = display,
+                MetaStatusText = assessment.StatusText,
+                MetaStatusKind = assessment.KindName,
+                SearchText = $"{m.Id} {m.Name} {display} {assessment.StatusText}",
+            };
         }).ToList();
 
         ApplyFilter();
@@ -70,7 +82,7 @@ public partial class UpstreamDialog : Window
         var onlyUnconfigured = OnlyUnconfiguredBox.IsChecked == true;
         var filtered = _rows.Where(r =>
             (!onlyUnconfigured || !r.IsConfigured) &&
-            (q.Length == 0 || r.Display.Contains(q, StringComparison.OrdinalIgnoreCase))).ToList();
+            (q.Length == 0 || r.SearchText.Contains(q, StringComparison.OrdinalIgnoreCase))).ToList();
         ModelList.ItemsSource = filtered;
         OkButton.IsEnabled = _rows.Any(r => r.CanCheck);
     }

@@ -121,12 +121,15 @@ public static class ModelsDevLoader
                 if (mNode is not JsonObject m) continue;
                 var limit = m["limit"] as JsonObject;
                 var cost = m["cost"] as JsonObject;
+                var (reasoning, thinkingMap, toggleOnly) = ReasoningLevelMapper.ResolveReasoning(J.ToBool(m["reasoning"]), m["reasoning_options"]);
 
                 var meta = new ModelMetadata
                 {
                     ContextWindow = J.Long(limit, "context"),
                     MaxTokens = J.Long(limit, "output"),
-                    Reasoning = J.ToBool(m["reasoning"]),
+                    Reasoning = reasoning,
+                    ThinkingLevelMap = thinkingMap,
+                    ReasoningToggleOnly = toggleOnly,
                     Input = ModelMetadata.ParseInputModalities((m["modalities"] as JsonObject)?["input"]),
                     CostInput = J.Decimal(cost, "input"),
                     CostOutput = J.Decimal(cost, "output"),
