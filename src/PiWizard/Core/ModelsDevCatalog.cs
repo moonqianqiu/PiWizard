@@ -50,11 +50,42 @@ public static class ModelsDevLoader
             resp.EnsureSuccessStatusCode();
             var text = await resp.Content.ReadAsStringAsync(ct);
             var catalog = Parse(text, DateTimeOffset.UtcNow);
-            Directory.CreateDirectory(Path.GetDirectoryName(cachePath)!);
+
+            // 缓存写入失败（例如程序目录只读）不应丢弃已经成功拉取到的目录
+            Exception? cacheError = null;
             var tmp = cachePath + ".tmp";
-            await File.WriteAllTextAsync(tmp, text, new UTF8Encoding(false), ct);
-            File.Move(tmp, cachePath, overwrite: true);
-            return new CatalogLoadResult(catalog, false, false, "已从 models.dev 更新目录");
+            try
+            {
+                var cacheDir = Path.GetDirectoryName(cachePath);
+                if (!string.IsNullOrEmpty(cacheDir)) Directory.CreateDirectory(cacheDir);
+                try
+                {
+                    await File.WriteAllTextAsync(tmp, text, new UTF8Encoding(false), ct);
+                    File.Move(tmp, cachePath, overwrite: true);
+                }
+                catch
+                {
+                    try { if (File.Exists(tmp)) File.Delete(tmp); } catch { /* 清理失败不掩盖原始异常 */ }
+                    throw;
+                }
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                cacheError = ex;
+            }
+
+            var message = cacheError is null
+                ? "已从 models.dev 更新目录"
+                : $"已从 models.dev 获取目录（缓存写入失败：{Short(cacheError)}）";
+            return new CatalogLoadResult(catalog, false, false, message);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {

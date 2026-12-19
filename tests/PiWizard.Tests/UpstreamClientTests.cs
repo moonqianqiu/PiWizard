@@ -175,6 +175,55 @@ public class UpstreamClientTests
     }
 
     [Fact]
+    public async Task Duplicate_upstream_model_ids_are_deduplicated_and_metadata_merged()
+    {
+        var handler = new StubHandler(_ => Json("""
+        {
+          "data": [
+            { "id": "a", "name": "A" },
+            { "id": "b", "context_length": 4096 },
+            { "id": "a", "context_length": 8192, "reasoning": true },
+            { "id": "b", "context_length": 1234 }
+          ]
+        }
+        """));
+        using var http = new HttpClient(handler);
+
+        var result = await UpstreamClient.FetchAsync("openai-completions", "p", "http://127.0.0.1:9999/v1", "sk-test", null, http);
+
+        Assert.True(result.Success, result.Error);
+        Assert.Equal(new[] { "a", "b" }, result.Models.Select(m => m.Id).ToArray());
+        Assert.Equal("A", result.Models[0].Name);
+        Assert.Equal(8192, result.Models[0].Meta!.ContextWindow);
+        Assert.True(result.Models[0].Meta!.Reasoning);
+        Assert.Equal(4096, result.Models[1].Meta!.ContextWindow);
+    }
+
+    [Fact]
+    public async Task Duplicate_ids_across_anthropic_pages_are_deduplicated()
+    {
+        var handler = new StubHandler(req =>
+        {
+            var url = req.RequestUri!.ToString();
+            if (url.Contains("after_id=claude-a"))
+            {
+                return Json("""
+                {"data":[{"id":"claude-a"},{"id":"claude-b"}],"has_more":false,"last_id":"claude-b"}
+                """);
+            }
+            return Json("""
+            {"data":[{"id":"claude-a"}],"has_more":true,"last_id":"claude-a"}
+            """);
+        });
+        using var http = new HttpClient(handler);
+
+        var result = await UpstreamClient.FetchAsync("anthropic-messages", "anthropic", null, "sk-ant", null, http);
+
+        Assert.True(result.Success, result.Error);
+        Assert.Equal(new[] { "claude-a", "claude-b" }, result.Models.Select(m => m.Id).ToArray());
+    }
+
+    [Fact]
     public async Task Http_error_returns_failure_with_snippet()
     {
         var handler = new StubHandler(_ => Json("""{"error":"invalid api key"}""", HttpStatusCode.Unauthorized));

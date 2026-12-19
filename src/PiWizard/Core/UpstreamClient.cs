@@ -62,12 +62,13 @@ public static class UpstreamClient
 
         try
         {
-            return family switch
+            var result = family switch
             {
                 "anthropic" => await FetchAnthropicAsync(baseUrl!, secret.Value, customHeaders, http, ct),
                 "gemini" => await FetchGeminiAsync(baseUrl!, secret.Value, customHeaders, http, ct),
                 _ => await FetchOpenAiAsync(baseUrl!, secret.Value, customHeaders, http, ct),
             };
+            return result.Success ? result with { Models = Deduplicate(result.Models) } : result;
         }
         catch (TaskCanceledException) when (!ct.IsCancellationRequested)
         {
@@ -292,6 +293,30 @@ public static class UpstreamClient
     }
 
     // ---------- 通用小工具 ----------
+
+    /// <summary>按 ID 去重并保留首次出现的顺序（分页重叠或上游重复条目）；重复项补齐名称与缺失元数据。</summary>
+    private static IReadOnlyList<UpstreamModel> Deduplicate(IReadOnlyList<UpstreamModel> models)
+    {
+        var result = new List<UpstreamModel>(models.Count);
+        var index = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var m in models)
+        {
+            if (!index.TryGetValue(m.Id, out var i))
+            {
+                index[m.Id] = result.Count;
+                result.Add(m);
+                continue;
+            }
+
+            var existing = result[i];
+            result[i] = existing with
+            {
+                Name = existing.Name ?? m.Name,
+                Meta = existing.Meta is null ? m.Meta : existing.Meta.MergeOver(m.Meta),
+            };
+        }
+        return result;
+    }
 
     private static void ApplyCustomHeaders(HttpRequestMessage req, JsonObject? headers)
     {
