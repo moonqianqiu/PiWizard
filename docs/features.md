@@ -40,6 +40,7 @@
 | Gemini | `GET {baseUrl}/v1beta/models` | `x-goog-api-key`，自动翻页，过滤非对话模型 |
 
 - 工具栏「从上游添加」只用于把尚未配置的模型批量加入 `models`，同时标出「已配置但上游列表里没有」的模型；已有模型请用「更新元数据」。
+- 内置 Provider 未写 `api` / `baseUrl` 时，会按 pi 内置默认接口自动解析（如 OpenAI 默认使用 Responses、Anthropic、Google、DeepSeek、Groq、OpenRouter、Moonshot 等）；需要账号动态地址或特殊协议的内置 Provider（如 Bedrock、Vertex、Azure、GitHub Copilot），请显式填写 `api` / `baseUrl`。
 - 上游响应带有上下文、最大输出、价格、输入模态、推理能力与推理档位（`reasoning_options` / `thinkingLevelMap` 等常见结构）时，会尽量解析并自动填入。
 - 列表逐行标出元数据状态：`✓ 元数据完整`（支持推理但未给档位时附「推理档位未提供」提示；明确仅开关、无档位时附「仅开关（无档位）」提示；显式给出完整默认四档 `minimal / low / medium / high` 时按「含推理档位」展示，不写空映射）、`△ 元数据不全：缺 …`（列出缺失的核心字段：上下文窗口、最大输出、推理能力、输入模态、成本）、`○ 无元数据（仅 ID / 名称）`；顶部汇总完整 / 不全 / 无元数据数量，搜索框也支持按状态关键词过滤。
 - 添加完成后自动选中本次新增的模型并滚动到第一条新增行，状态栏同时汇总新增数量与元数据完整度分布，方便立即定位并继续用「智能填充」或手动编辑补全。

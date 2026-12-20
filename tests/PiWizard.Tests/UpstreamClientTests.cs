@@ -249,6 +249,33 @@ public class UpstreamClientTests
         Assert.Empty(handler.Requests);
     }
 
+    private sealed class HangingHandler : HttpMessageHandler
+    {
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Started.TrySetResult();
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            throw new InvalidOperationException("unreachable");
+        }
+    }
+
+    [Fact]
+    public async Task Canceled_fetch_propagates_operation_canceled()
+    {
+        var handler = new HangingHandler();
+        using var http = new HttpClient(handler);
+        using var cts = new CancellationTokenSource();
+
+        var task = UpstreamClient.FetchAsync(
+            "openai-completions", "p", "http://127.0.0.1:9999/v1", "sk-test", null, http, cts.Token);
+        await handler.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        cts.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
+    }
+
     [Fact]
     public async Task Custom_env_header_is_resolved_and_command_header_skipped()
     {

@@ -34,18 +34,18 @@ public static class UpstreamClient
 {
     private const int MaxPages = 20;
 
-    private static readonly Dictionary<string, string> OpenAiCompatDefaults = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["openai"] = "https://api.openai.com/v1",
-        ["openrouter"] = "https://openrouter.ai/api/v1",
-        ["deepseek"] = "https://api.deepseek.com/v1",
-    };
-
     public static string? ResolveBaseUrl(string? api, string? providerId, string? providerBaseUrl)
     {
         if (!string.IsNullOrWhiteSpace(providerBaseUrl)) return providerBaseUrl.Trim();
         var family = AiApis.Family(api);
-        if (family == "openai" && providerId is not null && OpenAiCompatDefaults.TryGetValue(providerId, out var u)) return u;
+        if (family == "unknown") return null;
+
+        var (_, builtinBase) = BuiltinProviders.ResolveEndpointDefaults(providerId, api);
+        if (!string.IsNullOrWhiteSpace(builtinBase)) return builtinBase;
+
+        // 已知内置 Provider 但找不到对应协议的默认地址时，不再误落到 OpenAI 公共端点。
+        if (BuiltinProviders.IsBuiltin(providerId?.Trim() ?? "")) return null;
+
         return family switch
         {
             "openai" => "https://api.openai.com/v1",
@@ -59,15 +59,29 @@ public static class UpstreamClient
         string? api, string? providerId, string? providerBaseUrl, string? apiKeyRaw,
         JsonObject? customHeaders, HttpClient http, CancellationToken ct = default)
     {
-        var family = AiApis.Family(api);
+        var (defaultApi, _) = BuiltinProviders.ResolveEndpointDefaults(providerId, api);
+        var effectiveApi = string.IsNullOrWhiteSpace(api) ? defaultApi : api.Trim();
+        var family = AiApis.Family(effectiveApi);
         if (family == "unknown")
-            return UpstreamResult.Fail(string.IsNullOrWhiteSpace(api)
-                ? "未设置 api，无法探测上游"
-                : $"该 API 类型（{api}）暂不支持上游探测（支持 openai-completions / openai-responses / anthropic-messages / google-generative-ai）");
+        {
+            if (string.IsNullOrWhiteSpace(effectiveApi))
+            {
+                var error = BuiltinProviders.IsBuiltin(providerId?.Trim() ?? "")
+                    ? $"内置 Provider \"{providerId}\" 缺少可用的默认 api，请在 Provider 中显式填写 api 与 baseUrl"
+                    : "未设置 api，无法探测上游";
+                return UpstreamResult.Fail(error);
+            }
+            return UpstreamResult.Fail($"该 API 类型（{effectiveApi}）暂不支持上游探测（支持 openai-completions / openai-responses / anthropic-messages / google-generative-ai）");
+        }
 
-        var baseUrl = ResolveBaseUrl(api, providerId, providerBaseUrl);
+        var baseUrl = ResolveBaseUrl(effectiveApi, providerId, providerBaseUrl);
         if (string.IsNullOrWhiteSpace(baseUrl))
-            return UpstreamResult.Fail("缺少 baseUrl，无法探测上游");
+        {
+            var error = BuiltinProviders.IsBuiltin(providerId?.Trim() ?? "") && string.IsNullOrWhiteSpace(providerBaseUrl)
+                ? $"内置 Provider \"{providerId}\" 缺少可用的默认 baseUrl，请在 Provider 中显式填写 baseUrl"
+                : "缺少 baseUrl，无法探测上游";
+            return UpstreamResult.Fail(error);
+        }
 
         var secret = SecretResolver.Resolve(apiKeyRaw);
         if (secret.Problem is not null)
@@ -82,6 +96,10 @@ public static class UpstreamClient
                 _ => await FetchOpenAiAsync(baseUrl!, secret.Value, customHeaders, http, ct),
             };
             return result.Success ? result with { Models = Deduplicate(result.Models) } : result;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
         }
         catch (TaskCanceledException) when (!ct.IsCancellationRequested)
         {

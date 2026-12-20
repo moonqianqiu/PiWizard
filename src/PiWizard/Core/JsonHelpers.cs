@@ -107,6 +107,7 @@ public static class AiApis
     public static readonly string[] Specialized =
     {
         "bedrock-converse-stream",
+        "google-vertex",
         "mistral-conversations",
         "azure-openai-responses",
         "openai-codex-responses",

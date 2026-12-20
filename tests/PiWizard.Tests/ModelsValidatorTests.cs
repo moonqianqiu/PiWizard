@@ -167,6 +167,16 @@ public class ModelsValidatorTests
     }
 
     [Fact]
+    public void Google_vertex_api_is_known()
+    {
+        var root = Parse("""
+        {"providers":{"google-vertex":{"baseUrl":"https://example/v1","api":"google-vertex","models":[{"id":"gemini-x"}]}}}
+        """);
+        var issues = ModelsValidator.Validate(root);
+        Assert.DoesNotContain(issues, i => i.Message.Contains("未知 api"));
+    }
+
+    [Fact]
     public void Non_positive_context_and_max_tokens_are_warnings()
     {
         var root = Parse("""
