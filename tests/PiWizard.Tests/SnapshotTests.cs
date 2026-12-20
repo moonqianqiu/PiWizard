@@ -116,6 +116,28 @@ public class SnapshotTests : IDisposable
     }
 
     [Fact]
+    public void Snapshot_display_time_prefers_timestamp_in_file_name_over_copied_source_mtime()
+    {
+        var path = Path.Combine(_dir, "models-20261220-103132-pre-restore.json");
+        File.WriteAllText(path, "{}");
+        File.SetLastWriteTime(path, new DateTime(2026, 12, 20, 10, 27, 0));
+        var info = new FileInfo(path);
+
+        Assert.Equal(new DateTime(2026, 12, 20, 10, 31, 32), SnapshotManager.GetSnapshotTime(info));
+    }
+
+    [Fact]
+    public void Snapshot_display_time_falls_back_to_file_mtime_for_unexpected_name()
+    {
+        var path = Path.Combine(_dir, "custom-snapshot.json");
+        File.WriteAllText(path, "{}");
+        var expected = new DateTime(2026, 12, 20, 9, 8, 7);
+        File.SetLastWriteTime(path, expected);
+
+        Assert.Equal(expected, SnapshotManager.GetSnapshotTime(new FileInfo(path)));
+    }
+
+    [Fact]
     public void List_sorts_newest_first()
     {
         var mgr = NewManager();

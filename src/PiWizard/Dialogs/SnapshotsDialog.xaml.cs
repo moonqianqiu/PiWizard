@@ -10,7 +10,7 @@ public partial class SnapshotsDialog : Window
     private sealed class SnapItem
     {
         public required FileInfo File { get; init; }
-        public string Display => $"{File.Name}      {File.LastWriteTime:yyyy-MM-dd HH:mm:ss}      {SnapshotManager.FormatSize(File.Length)}";
+        public string Display => $"{File.Name}      {SnapshotManager.GetSnapshotTime(File):yyyy-MM-dd HH:mm:ss}      {SnapshotManager.FormatSize(File.Length)}";
     }
 
     private readonly SnapshotManager _manager;

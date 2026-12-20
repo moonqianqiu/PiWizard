@@ -133,4 +133,17 @@ public sealed class SnapshotManager
         < 1024 * 1024 => string.Format(CultureInfo.InvariantCulture, "{0:0.#} KB", bytes / 1024.0),
         _ => string.Format(CultureInfo.InvariantCulture, "{0:0.##} MB", bytes / 1024.0 / 1024.0),
     };
+
+    /// <summary>快照的展示时间：优先取文件名里的创建时间戳，无法解析时退回文件最后写入时间。</summary>
+    public static DateTime GetSnapshotTime(FileInfo file)
+    {
+        var name = file.Name;
+        if (name.StartsWith("models-", StringComparison.Ordinal) && name.Length >= 22 &&
+            DateTime.TryParseExact(name.Substring(7, 15), "yyyyMMdd-HHmmss", CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out var stamped))
+        {
+            return stamped;
+        }
+        return file.LastWriteTime;
+    }
 }
