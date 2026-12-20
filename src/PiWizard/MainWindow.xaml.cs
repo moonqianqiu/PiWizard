@@ -25,7 +25,21 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<ProviderRow> _providerRows = new();
     private readonly ObservableCollection<ModelRow> _modelRows = new();
     private readonly ICollectionView _providerView;
+    private readonly ICollectionView _modelView;
     private string _providerFilter = "";
+
+    private ModelIdSortDirection _modelSortDirection = ModelIdSortDirection.None;
+    private string? _lastDetailProviderId;
+    private const string ModelDragFormat = "PiWizard.ModelRows";
+    private ModelRow? _dragCandidateRow;
+    private FrameworkElement? _dragGrip;
+    private Point _dragStartPoint;
+    private List<ModelRow>? _dragOriginalOrder;
+    private int _dragOriginalStart = -1;
+    private int _dragGroupStart = -1;
+    private int _dragGroupCount;
+    private readonly List<ModelRow> _dragRows = new();
+    private bool _dragVisualsDimmed;
 
     private SnapshotManager Snapshots => new(AppPaths.SnapshotDir, _configDir);
 
@@ -42,7 +56,8 @@ public partial class MainWindow : Window
         _providerView.Filter = o => o is ProviderRow r &&
             (_providerFilter.Length == 0 || r.Id.Contains(_providerFilter, StringComparison.OrdinalIgnoreCase));
         ProviderList.ItemsSource = _providerView;
-        ModelGrid.ItemsSource = _modelRows;
+        _modelView = CollectionViewSource.GetDefaultView(_modelRows);
+        ModelGrid.ItemsSource = _modelView;
         Loaded += MainWindow_Loaded;
         Closing += MainWindow_Closing;
     }
@@ -122,6 +137,8 @@ public partial class MainWindow : Window
                 "已切换配置目录，但写入 settings.json 失败，下次启动可能不会记住该目录：\n\n" + settingsError,
                 "设置保存失败", MessageKind.Warning);
         }
+        _lastDetailProviderId = null;
+        _modelSortDirection = ModelIdSortDirection.None;
         RefreshAll();
         return true;
     }
@@ -240,9 +257,13 @@ public partial class MainWindow : Window
 
         var pid = CurrentProviderId;
         var prov = CurrentProvider;
+        var providerChanged = !string.Equals(_lastDetailProviderId, pid, StringComparison.Ordinal);
+        _lastDetailProviderId = pid;
+        if (providerChanged) _modelSortDirection = ModelIdSortDirection.None;
 
         if (pid is null || prov is null)
         {
+            ApplyModelSortView();
             // 未选中 Provider：右侧只保留干净的空状态，不显示统计卡 / 工具栏 / 空表格
             ProviderHeader.Visibility = Visibility.Collapsed;
             StatsPanel.Visibility = Visibility.Collapsed;
@@ -310,8 +331,422 @@ public partial class MainWindow : Window
             foreach (var n in arr)
                 if (n is JsonObject mo) _modelRows.Add(new ModelRow(mo));
 
+        ApplyModelSortView();
         UpdateEmptyStates();
         UpdateChrome();
+    }
+
+    // ---------- 模型 ID 排序与拖动排序 ----------
+
+    private void ApplyModelSortView()
+    {
+        if (_modelView is ListCollectionView listView)
+        {
+            listView.CustomSort = _modelSortDirection switch
+            {
+                ModelIdSortDirection.Ascending => ModelOrdering.CreateIdComparer(descending: false),
+                ModelIdSortDirection.Descending => ModelOrdering.CreateIdComparer(descending: true),
+                _ => null,
+            };
+        }
+
+        var idColumn = ModelGrid.Columns.FirstOrDefault(c => c.SortMemberPath == nameof(ModelRow.Id));
+        if (idColumn is not null)
+        {
+            idColumn.SortDirection = _modelSortDirection switch
+            {
+                ModelIdSortDirection.Ascending => ListSortDirection.Ascending,
+                ModelIdSortDirection.Descending => ListSortDirection.Descending,
+                _ => null,
+            };
+        }
+
+        var sorted = _modelSortDirection != ModelIdSortDirection.None;
+        SortBanner.Visibility = sorted ? Visibility.Visible : Visibility.Collapsed;
+        if (sorted)
+        {
+            SortBannerText.Text = _modelSortDirection == ModelIdSortDirection.Descending
+                ? "已按 ID 降序（仅预览）"
+                : "已按 ID 升序（仅预览）";
+        }
+    }
+
+    private void ApplyModelSort(ModelIdSortDirection direction)
+    {
+        _modelSortDirection = direction;
+        ApplyModelSortView();
+    }
+
+    private void ModelGrid_Sorting(object sender, DataGridSortingEventArgs e)
+    {
+        e.Handled = true;
+        if (e.Column is null || !string.Equals(e.Column.SortMemberPath, nameof(ModelRow.Id), StringComparison.Ordinal))
+            return;
+
+        var next = _modelSortDirection == ModelIdSortDirection.Ascending
+            ? ModelIdSortDirection.Descending
+            : ModelIdSortDirection.Ascending;
+        ApplyModelSort(next);
+    }
+
+    private void PinSort_Click(object sender, RoutedEventArgs e)
+    {
+        if (_modelSortDirection == ModelIdSortDirection.None) return;
+        var pid = CurrentProviderId;
+        var prov = CurrentProvider;
+        if (pid is null || prov?["models"] is not JsonArray arr) return;
+
+        var directionText = _modelSortDirection == ModelIdSortDirection.Descending ? "降序" : "升序";
+        var orderedRows = _modelView.Cast<ModelRow>().ToList();
+        var selectedIds = ModelGrid.SelectedItems.OfType<ModelRow>().Select(r => r.Id).ToList();
+        var changed = ModelOrdering.ReorderModels(arr, orderedRows.Select(r => r.Node).ToList());
+        if (changed) MarkDirty();
+
+        _modelSortDirection = ModelIdSortDirection.None;
+        RefreshAll(pid);
+        SelectModelRows(selectedIds);
+        SetStatus(changed
+            ? $"已按 ID {directionText}固定模型顺序（记得点保存）"
+            : $"当前顺序已按 ID {directionText}排列");
+    }
+
+    private void ResetSort_Click(object sender, RoutedEventArgs e)
+    {
+        if (_modelSortDirection == ModelIdSortDirection.None) return;
+        ApplyModelSort(ModelIdSortDirection.None);
+        SetStatus("已恢复自定义顺序");
+    }
+
+    private void SelectModelRows(IEnumerable<string> ids, string? scrollFirstId = null)
+    {
+        var selected = new HashSet<string>(ids, StringComparer.Ordinal);
+        if (selected.Count == 0) return;
+
+        ModelGrid.SelectedItems.Clear();
+        foreach (var row in _modelRows.Where(r => selected.Contains(r.Id)))
+            ModelGrid.SelectedItems.Add(row);
+
+        if (scrollFirstId is null) return;
+        var first = _modelRows.FirstOrDefault(r => r.Id == scrollFirstId);
+        if (first is null) return;
+        ModelGrid.UpdateLayout();
+        ModelGrid.ScrollIntoView(first);
+    }
+
+    private void DragHandle_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is not FrameworkElement grip || grip.DataContext is not ModelRow row) return;
+        if (_modelSortDirection != ModelIdSortDirection.None)
+        {
+            SetStatus("当前为 ID 排序预览，点「恢复自定义」或「固定顺序」后才能拖动排序");
+            e.Handled = true;
+            return;
+        }
+
+        if (!ModelGrid.SelectedItems.Contains(row))
+        {
+            ModelGrid.SelectedItems.Clear();
+            ModelGrid.SelectedItems.Add(row);
+            ModelGrid.CurrentItem = row;
+        }
+        _dragCandidateRow = row;
+        _dragGrip = grip;
+        _dragStartPoint = e.GetPosition(ModelGrid);
+        grip.CaptureMouse();
+        e.Handled = true;
+    }
+
+    private void DragHandle_PreviewMouseMove(object sender, MouseEventArgs e)
+    {
+        if (_dragCandidateRow is null || _dragGrip is null) return;
+        if (e.LeftButton != MouseButtonState.Pressed)
+        {
+            ResetDragCandidate();
+            return;
+        }
+
+        var position = e.GetPosition(ModelGrid);
+        if (Math.Abs(position.X - _dragStartPoint.X) < SystemParameters.MinimumHorizontalDragDistance &&
+            Math.Abs(position.Y - _dragStartPoint.Y) < SystemParameters.MinimumVerticalDragDistance)
+            return;
+
+        if (!_modelRows.Contains(_dragCandidateRow))
+        {
+            ResetDragCandidate();
+            return;
+        }
+
+        var selectedIndices = ModelGrid.SelectedItems.OfType<ModelRow>()
+            .Select(r => _modelRows.IndexOf(r))
+            .Where(i => i >= 0)
+            .Distinct()
+            .OrderBy(i => i)
+            .ToList();
+        if (!ModelOrdering.TryGetContiguousRange(selectedIndices, out var start, out var count))
+        {
+            ResetDragCandidate();
+            SetStatus("多选拖动仅支持连续行，请用 Shift 连续选择后再拖");
+            e.Handled = true;
+            return;
+        }
+
+        ResetDragCandidate();
+        var blockRows = _modelRows.Skip(start).Take(count).ToList();
+        _dragOriginalOrder = _modelRows.ToList();
+        _dragOriginalStart = start;
+        _dragGroupStart = start;
+        _dragGroupCount = count;
+        _dragRows.Clear();
+        _dragRows.AddRange(blockRows);
+        BuildDragGhostText();
+        ShowDragGhost(e.GetPosition(ModelGridHost));
+        ApplyDragSourceVisuals();
+        try
+        {
+            DragDrop.DoDragDrop(ModelGrid, new DataObject(ModelDragFormat, "move"), DragDropEffects.Move);
+        }
+        finally
+        {
+            ResetDragState();
+        }
+        e.Handled = true;
+    }
+
+    private void DragHandle_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (_dragCandidateRow is null) return;
+        ResetDragCandidate();
+        e.Handled = true;
+    }
+
+    private void ResetDragCandidate()
+    {
+        // 先清空状态再释放捕获：ReleaseMouseCapture 可能同步派发挂起的鼠标事件
+        var grip = _dragGrip;
+        _dragGrip = null;
+        _dragCandidateRow = null;
+        grip?.ReleaseMouseCapture();
+    }
+
+    private void ResetDragState()
+    {
+        ResetDragCandidate();
+        RestoreDragOriginalPreview();
+        _dragOriginalOrder = null;
+        _dragOriginalStart = -1;
+        _dragGroupStart = -1;
+        _dragGroupCount = 0;
+        _dragRows.Clear();
+        ClearDragVisuals();
+    }
+
+    private void ClearDragVisuals()
+    {
+        HideDragInsertLine();
+        HideDragGhost();
+        RestoreDragRowOpacity();
+    }
+
+    private void RestoreDragOriginalPreview()
+    {
+        if (_dragOriginalOrder is null) return;
+        var moved = _dragGroupStart != _dragOriginalStart;
+        ModelOrdering.ApplyObservableOrder(_modelRows, _dragOriginalOrder);
+        _dragGroupStart = _dragOriginalStart;
+        if (!moved) return;
+
+        ModelGrid.UpdateLayout();
+        var ids = _dragRows.Select(r => r.Id).ToList();
+        if (ids.Count > 0) SelectModelRows(ids);
+    }
+
+    private void BuildDragGhostText()
+    {
+        if (_dragRows.Count == 0) return;
+        if (_dragRows.Count == 1)
+        {
+            var row = _dragRows[0];
+            DragGhostTitle.Text = string.IsNullOrWhiteSpace(row.Id) ? "（无 ID）" : row.Id;
+            var name = string.IsNullOrWhiteSpace(row.Name) || row.Name == "—" ? "" : row.Name;
+            DragGhostSubtitle.Text = name.Length > 0 ? $"{name} · 拖动调整顺序" : "拖动调整顺序";
+            return;
+        }
+        DragGhostTitle.Text = $"{_dragRows.Count} 个模型";
+        DragGhostSubtitle.Text = $"连续整组 · {_dragRows[0].Id} ～ {_dragRows[^1].Id}";
+    }
+
+    private void ShowDragGhost(Point position)
+    {
+        if (_dragRows.Count == 0) return;
+        PositionDragGhost(position);
+    }
+
+    private void PositionDragGhost(Point position)
+    {
+        if (DragGhost.Visibility != Visibility.Visible) DragGhost.Visibility = Visibility.Visible;
+        DragGhost.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        var size = DragGhost.DesiredSize;
+        var maxLeft = Math.Max(8, ModelGridHost.ActualWidth - size.Width - 8);
+        var maxTop = Math.Max(8, ModelGridHost.ActualHeight - size.Height - 8);
+        Canvas.SetLeft(DragGhost, Math.Min(Math.Max(8, position.X + 18), maxLeft));
+        Canvas.SetTop(DragGhost, Math.Min(Math.Max(8, position.Y - size.Height / 2), maxTop));
+    }
+
+    private void HideDragGhost() => DragGhost.Visibility = Visibility.Collapsed;
+
+    private void ApplyDragSourceVisuals()
+    {
+        if (_dragRows.Count == 0) return;
+        ApplyDragRowOpacity(new HashSet<ModelRow>(_dragRows));
+    }
+
+    private void RestoreDragRowOpacity() => ApplyDragRowOpacity(null);
+
+    private void ApplyDragRowOpacity(HashSet<ModelRow>? dimmedRows)
+    {
+        for (var i = 0; i < _modelRows.Count; i++)
+            if (ModelGrid.ItemContainerGenerator.ContainerFromIndex(i) is DataGridRow row)
+                row.Opacity = dimmedRows?.Contains(_modelRows[i]) == true ? 0.35 : 1;
+        _dragVisualsDimmed = dimmedRows is not null;
+    }
+
+    private int? ComputeDropGap(DragEventArgs e)
+    {
+        if (_modelRows.Count == 0) return null;
+        var position = e.GetPosition(ModelGrid);
+        if (position.Y < ModelGrid.ColumnHeaderHeight) return null;
+
+        int? gap = null;
+        for (var i = 0; i < _modelRows.Count; i++)
+        {
+            if (ModelGrid.ItemContainerGenerator.ContainerFromIndex(i) is not DataGridRow row || !row.IsVisible)
+                continue;
+            var top = row.TranslatePoint(new Point(0, 0), ModelGrid).Y;
+            var bottom = top + row.ActualHeight;
+            if (position.Y < top) return gap ?? i;
+            if (position.Y <= bottom) return position.Y < (top + bottom) / 2 ? i : i + 1;
+            gap = i + 1;
+        }
+        return gap;
+    }
+
+    private double? GetDropGapY(int gap)
+    {
+        if (_modelRows.Count == 0) return null;
+        var rowIndex = gap < _modelRows.Count ? gap : _modelRows.Count - 1;
+        if (ModelGrid.ItemContainerGenerator.ContainerFromIndex(rowIndex) is not DataGridRow row) return null;
+        var topLeft = row.TranslatePoint(new Point(0, 0), ModelGridHost);
+        return gap < _modelRows.Count ? topLeft.Y : topLeft.Y + row.ActualHeight;
+    }
+
+    private void ShowDragInsertLine(int gap)
+    {
+        var y = GetDropGapY(gap);
+        if (y is null)
+        {
+            HideDragInsertLine();
+            return;
+        }
+        DragInsertLine.Width = Math.Max(0, ModelGrid.ActualWidth - 16);
+        Canvas.SetLeft(DragInsertLine, 8);
+        Canvas.SetTop(DragInsertLine, Math.Max(0, y.Value - 1));
+        DragInsertLine.Visibility = Visibility.Visible;
+    }
+
+    private void HideDragInsertLine() => DragInsertLine.Visibility = Visibility.Collapsed;
+
+    private bool IsNoOpDropGap(int gap) => gap >= _dragGroupStart && gap <= _dragGroupStart + _dragGroupCount;
+
+    private int? UpdateDragPreview(DragEventArgs e)
+    {
+        if (_dragOriginalOrder is null || _dragGroupCount <= 0) return null;
+        PositionDragGhost(e.GetPosition(ModelGridHost));
+        if (!_dragVisualsDimmed) ApplyDragSourceVisuals();
+
+        var gap = ComputeDropGap(e);
+        if (gap is null)
+        {
+            HideDragInsertLine();
+            return null;
+        }
+        if (!IsNoOpDropGap(gap.Value)) MoveDragBlockToGap(gap.Value);
+        return gap;
+    }
+
+    private void MoveDragBlockToGap(int gap)
+    {
+        var oldStart = _dragGroupStart;
+        var newStart = gap > oldStart + _dragGroupCount ? gap - _dragGroupCount : gap;
+        if (newStart == oldStart) return;
+
+        var target = _modelRows.ToList();
+        if (!ModelOrdering.MoveContiguousBlock(target, oldStart, _dragGroupCount, gap)) return;
+        ModelOrdering.ApplyObservableOrder(_modelRows, target);
+        _dragGroupStart = newStart;
+        ModelGrid.UpdateLayout();
+        ApplyDragSourceVisuals();
+        var edgeGap = newStart > oldStart ? newStart + _dragGroupCount : newStart;
+        ShowDragInsertLine(edgeGap);
+    }
+
+    private void ModelGrid_PreviewDragOver(object sender, DragEventArgs e)
+    {
+        if (_dragOriginalOrder is null)
+        {
+            e.Effects = DragDropEffects.None;
+            e.Handled = true;
+            return;
+        }
+
+        var gap = UpdateDragPreview(e);
+        e.Effects = gap is null ? DragDropEffects.None : DragDropEffects.Move;
+        e.Handled = true;
+    }
+
+    private void ModelGrid_PreviewDragLeave(object sender, DragEventArgs e)
+    {
+        // PreviewDragLeave 会随子元素（DataGridRow）之间的切换冒泡触发；
+        // 指针仍在表格内时不能取消预览，否则跨行边界会被反复还原再移动而闪烁。
+        var position = e.GetPosition(ModelGrid);
+        if (position.X >= 0 && position.Y >= 0 &&
+            position.X <= ModelGrid.ActualWidth && position.Y <= ModelGrid.ActualHeight)
+            return;
+
+        if (_dragOriginalOrder is not null) RestoreDragOriginalPreview();
+        ClearDragVisuals();
+        e.Handled = true;
+    }
+
+    private void ModelGrid_PreviewDrop(object sender, DragEventArgs e)
+    {
+        e.Handled = true;
+        if (_dragOriginalOrder is null || _dragGroupCount <= 0) return;
+
+        var gap = UpdateDragPreview(e);
+        if (gap is null) return;
+
+        var pid = CurrentProviderId;
+        var prov = CurrentProvider;
+        if (pid is null || prov?["models"] is not JsonArray arr) return;
+        var order = _modelRows.ToList();
+        if (arr.Count != order.Count) return;
+
+        var movedIds = _dragRows.Select(r => r.Id).ToList();
+        var movedCount = _dragGroupCount;
+        var changed = ModelOrdering.ReorderModels(arr, order.Select(r => r.Node).ToList());
+        _dragOriginalOrder = null;
+        ClearDragVisuals();
+        if (!changed)
+        {
+            e.Effects = DragDropEffects.None;
+            return;
+        }
+
+        MarkDirty();
+        RefreshAll(pid);
+        SelectModelRows(movedIds, movedIds[0]);
+        SetStatus($"已移动 {movedCount} 个模型（记得点保存）");
+        e.Effects = DragDropEffects.Move;
     }
 
     private void ShowRightEmptyState(string glyph, string backgroundKey, string foregroundKey, string title, string hint)
@@ -454,6 +889,8 @@ public partial class MainWindow : Window
         {
             _doc = ModelsDocument.Load(_filePath);
             _dirty = false;
+            _lastDetailProviderId = null;
+            _modelSortDirection = ModelIdSortDirection.None;
             RefreshAll();
             SetStatus("已回滚并重新加载");
         }
@@ -462,6 +899,8 @@ public partial class MainWindow : Window
             // 回滚后的文件无法解析时，不要继续把旧内存文档当作当前文件的内容
             _doc = null;
             _dirty = false;
+            _lastDetailProviderId = null;
+            _modelSortDirection = ModelIdSortDirection.None;
             RefreshAll();
             SetStatus("回滚后重新加载失败：" + ex.Message);
             MessageDialog.Show(this, "回滚后重新加载失败：" + ex.Message, "重新加载失败", MessageKind.Error);
@@ -572,7 +1011,11 @@ public partial class MainWindow : Window
         SetStatus($"已添加模型 \"{dlg.ResultId}\"（记得点保存）");
     }
 
-    private void ModelGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e) => EditModel(ModelGrid.SelectedItem as ModelRow);
+    private void ModelGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (_dragCandidateRow is not null) return;
+        EditModel(ModelGrid.SelectedItem as ModelRow);
+    }
 
     private void EditModel(ModelRow? row)
     {
