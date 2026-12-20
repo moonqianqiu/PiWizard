@@ -85,6 +85,19 @@ public class SnapshotTests : IDisposable
     }
 
     [Fact]
+    public void Restore_with_zero_keep_does_not_create_pre_restore_snapshot()
+    {
+        var mgr = NewManager();
+        var snap = mgr.CreateSnapshot(_source)!;
+        File.WriteAllText(_source, "{\"v\":2}");
+
+        mgr.Restore(snap, _source, keep: 0);
+
+        Assert.Equal("{\"v\":1}", File.ReadAllText(_source));
+        Assert.DoesNotContain(mgr.List(), f => f.Name.Contains("pre-restore"));
+    }
+
+    [Fact]
     public void Restore_cleans_up_temp_file_when_replace_fails()
     {
         var mgr = NewManager();

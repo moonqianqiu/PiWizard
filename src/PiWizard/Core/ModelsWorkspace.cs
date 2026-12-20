@@ -46,4 +46,11 @@ public static class ModelsWorkspace
 
         return new ModelsLoadOutcome(ModelsLoadState.Missing, dir, existing.FilePath, ModelsDocument.CreateEmpty(), null);
     }
+
+    /// <summary>
+    /// 计算启动后应持久化的配置目录：用户已配置的路径即便临时不可用回退到默认目录也保留原值，
+    /// 只有从未配置时才写入本次解析出的目录。
+    /// </summary>
+    public static string ResolvePersistedConfigDirectory(string? configuredDir, string resolvedDir) =>
+        string.IsNullOrWhiteSpace(configuredDir) ? resolvedDir : configuredDir;
 }

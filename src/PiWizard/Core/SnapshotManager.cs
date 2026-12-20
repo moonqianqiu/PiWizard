@@ -107,10 +107,10 @@ public sealed class SnapshotManager
         }
     }
 
-    /// <summary>回滚：先把当前文件快照一份（pre-restore），再把快照覆盖回去。</summary>
+    /// <summary>回滚：保留份数大于 0 时先把当前文件快照一份（pre-restore），再把快照覆盖回去。</summary>
     public void Restore(string snapshotPath, string targetFile, int keep)
     {
-        CreateSnapshot(targetFile, "pre-restore");
+        if (keep > 0) CreateSnapshot(targetFile, "pre-restore");
         var dir = Path.GetDirectoryName(targetFile);
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
         var tmp = Path.Combine(dir ?? "", "." + Path.GetFileName(targetFile) + ".restore.tmp");

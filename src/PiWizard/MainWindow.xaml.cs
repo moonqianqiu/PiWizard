@@ -62,8 +62,12 @@ public partial class MainWindow : Window
 
         if (outcome.State == ModelsLoadState.Loaded)
         {
-            _settings.ConfigDirectory = outcome.ConfigDir;
-            _settings.Save();
+            var persistedDir = ModelsWorkspace.ResolvePersistedConfigDirectory(_settings.ConfigDirectory, outcome.ConfigDir);
+            if (!string.Equals(persistedDir, _settings.ConfigDirectory, StringComparison.Ordinal))
+            {
+                _settings.ConfigDirectory = persistedDir;
+                _settings.Save();
+            }
             RefreshAll();
             SetStatus($"已加载：{_filePath}");
             return;

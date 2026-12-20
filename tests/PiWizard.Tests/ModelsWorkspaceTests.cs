@@ -90,4 +90,35 @@ public class ModelsWorkspaceTests : IDisposable
         Assert.Equal(dir, outcome.ConfigDir);
         Assert.Equal(Path.Combine(dir, "models.json"), outcome.FilePath);
     }
+
+    [Fact]
+    public void Persisted_config_directory_keeps_user_path_when_startup_fell_back()
+    {
+        var configured = Path.Combine(_root, "temporarily-unavailable");
+        var defaultDir = NewDir("default");
+
+        var outcome = ModelsWorkspace.ResolveStartup(configured, defaultDir);
+        var persisted = ModelsWorkspace.ResolvePersistedConfigDirectory(configured, outcome.ConfigDir);
+
+        Assert.Equal(defaultDir, outcome.ConfigDir);
+        Assert.Equal(configured, persisted);
+    }
+
+    [Fact]
+    public void Persisted_config_directory_initializes_default_when_unset()
+    {
+        var defaultDir = NewDir("default");
+
+        Assert.Equal(defaultDir, ModelsWorkspace.ResolvePersistedConfigDirectory(null, defaultDir));
+        Assert.Equal(defaultDir, ModelsWorkspace.ResolvePersistedConfigDirectory("   ", defaultDir));
+    }
+
+    [Fact]
+    public void Persisted_config_directory_keeps_existing_configured_path()
+    {
+        var configured = NewDir("configured");
+        var outcome = ModelsWorkspace.ResolveStartup(configured, NewDir("default"));
+
+        Assert.Equal(configured, ModelsWorkspace.ResolvePersistedConfigDirectory(configured, outcome.ConfigDir));
+    }
 }

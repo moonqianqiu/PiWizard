@@ -66,8 +66,11 @@ public partial class SnapshotsDialog : Window
             return;
         }
 
+        var backupNote = _keepCount > 0
+            ? "回滚前，当前文件也会自动快照一份（pre-restore）以免后悔。"
+            : "当前快照保留份数为 0，本次回滚不会自动备份当前文件。";
         if (!MessageDialog.Confirm(this,
-                $"确定把 {Path.GetFileName(_targetFile)} 回滚到：\n{item.File.Name}？\n\n回滚前，当前文件也会自动快照一份（pre-restore）以免后悔。",
+                $"确定把 {Path.GetFileName(_targetFile)} 回滚到：\n{item.File.Name}？\n\n{backupNote}",
                 "回滚确认", "回滚", "取消", MessageKind.Warning)) return;
 
         try
