@@ -7,7 +7,7 @@ namespace PiWizard.Dialogs;
 
 public partial class UpstreamDialog : Window
 {
-    private sealed class Row : INotifyPropertyChanged
+    internal sealed class Row : INotifyPropertyChanged
     {
         private bool _isChecked;
 
@@ -35,6 +35,7 @@ public partial class UpstreamDialog : Window
     }
 
     private readonly List<Row> _rows;
+    private List<Row> _visibleRows = new();
     public List<UpstreamModel> SelectedModels { get; } = new();
 
     public UpstreamDialog(string providerId, IReadOnlyList<UpstreamModel> models, IReadOnlyList<string> configuredIds)
@@ -73,19 +74,40 @@ public partial class UpstreamDialog : Window
             };
         }).ToList();
 
+        foreach (var row in _rows)
+            row.PropertyChanged += Row_PropertyChanged;
         ApplyFilter();
     }
+
+    private void Row_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(Row.IsChecked)) UpdateOkEnabled();
+    }
+
+    private void UpdateOkEnabled() => OkButton.IsEnabled = ShouldEnableOk(_rows);
 
     private void ApplyFilter()
     {
         var q = SearchBox.Text.Trim();
         var onlyUnconfigured = OnlyUnconfiguredBox.IsChecked == true;
-        var filtered = _rows.Where(r =>
+        _visibleRows = FilterRows(_rows, q, onlyUnconfigured);
+        ModelList.ItemsSource = _visibleRows;
+        UpdateOkEnabled();
+    }
+
+    internal static List<Row> FilterRows(IEnumerable<Row> rows, string? query, bool onlyUnconfigured)
+    {
+        var q = (query ?? "").Trim();
+        return rows.Where(r =>
             (!onlyUnconfigured || !r.IsConfigured) &&
             (q.Length == 0 || r.SearchText.Contains(q, StringComparison.OrdinalIgnoreCase))).ToList();
-        ModelList.ItemsSource = filtered;
-        OkButton.IsEnabled = _rows.Any(r => r.CanCheck);
     }
+
+    internal static List<Row> SelectAllTargets(IEnumerable<Row> visibleRows) =>
+        visibleRows.Where(r => r.CanCheck).ToList();
+
+    internal static bool ShouldEnableOk(IEnumerable<Row> rows) =>
+        rows.Any(r => r.CanCheck && r.IsChecked);
 
     private void Filter_Changed(object sender, RoutedEventArgs e)
     {
@@ -95,12 +117,14 @@ public partial class UpstreamDialog : Window
 
     private void SelectAll_Click(object sender, RoutedEventArgs e)
     {
-        foreach (var r in _rows.Where(r => r.CanCheck)) r.IsChecked = true;
+        foreach (var r in UpstreamDialog.SelectAllTargets(_visibleRows)) r.IsChecked = true;
+        UpdateOkEnabled();
     }
 
     private void ClearAll_Click(object sender, RoutedEventArgs e)
     {
         foreach (var r in _rows) r.IsChecked = false;
+        UpdateOkEnabled();
     }
 
     private void Ok_Click(object sender, RoutedEventArgs e)

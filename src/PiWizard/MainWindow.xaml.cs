@@ -116,7 +116,12 @@ public partial class MainWindow : Window
         _filePath = outcome.FilePath;
         _dirty = false;
         _settings.ConfigDirectory = dir;
-        _settings.Save();
+        if (!_settings.TrySave(out var settingsError))
+        {
+            MessageDialog.Show(this,
+                "已切换配置目录，但写入 settings.json 失败，下次启动可能不会记住该目录：\n\n" + settingsError,
+                "设置保存失败", MessageKind.Warning);
+        }
         RefreshAll();
         return true;
     }
@@ -468,9 +473,19 @@ public partial class MainWindow : Window
         var dlg = new SettingsDialog(_settings) { Owner = this };
         if (dlg.ShowDialog() != true) return;
         _settings = dlg.Result;
-        _settings.Save();
+        var saved = _settings.TrySave(out var saveError);
         App.ApplyTheme(_settings.Theme);
-        SetStatus("设置已保存");
+        if (saved)
+        {
+            SetStatus("设置已保存");
+        }
+        else
+        {
+            SetStatus("设置已在本次运行生效，但写入 settings.json 失败：" + saveError);
+            MessageDialog.Show(this,
+                "设置已在本次运行生效，但写入 settings.json 失败，下次启动会恢复旧设置：\n\n" + saveError,
+                "设置保存失败", MessageKind.Warning);
+        }
     }
 
     // ---------- Provider 操作 ----------

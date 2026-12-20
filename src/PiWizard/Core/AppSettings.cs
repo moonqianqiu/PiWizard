@@ -41,15 +41,23 @@ public sealed class AppSettings
         return new AppSettings();
     }
 
-    public void Save()
+    public bool Save() => TrySave(out _);
+
+    public bool TrySave(out string? error) => TrySaveTo(AppPaths.SettingsPath, out error);
+
+    internal bool TrySaveTo(string path, out string? error)
     {
         try
         {
-            File.WriteAllText(AppPaths.SettingsPath, JsonSerializer.Serialize(this, JsonOptions), new UTF8Encoding(false));
+            File.WriteAllText(path, JsonSerializer.Serialize(this, JsonOptions), new UTF8Encoding(false));
+            error = null;
+            return true;
         }
-        catch
+        catch (Exception ex)
         {
-            // 程序目录不可写时忽略，不影响主流程。
+            // 程序目录不可写时不阻塞主流程，由调用方决定是否提示。
+            error = ex.Message;
+            return false;
         }
     }
 

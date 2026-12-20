@@ -9,24 +9,76 @@ namespace PiWizard;
 
 public partial class App : Application
 {
+    private static string _themeSetting = "System";
+    private static bool _themeEventsHooked;
+
     protected override void OnStartup(StartupEventArgs e)
     {
         DispatcherUnhandledException += OnUnhandledException;
         base.OnStartup(e);
+        HookThemeEvents();
         ApplyTheme(AppSettings.Load().Theme);
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        if (_themeEventsHooked)
+        {
+            try { SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged; } catch { /* 退出阶段忽略 */ }
+            _themeEventsHooked = false;
+        }
+        base.OnExit(e);
+    }
+
+    private static void HookThemeEvents()
+    {
+        if (_themeEventsHooked) return;
+        try
+        {
+            SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
+            _themeEventsHooked = true;
+        }
+        catch
+        {
+            // 系统事件不可用时保持启动时读取的主题，不影响主流程。
+        }
+    }
+
+    private static void OnUserPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
+    {
+        if (!string.Equals(_themeSetting, "System", StringComparison.Ordinal)) return;
+        try
+        {
+            var dispatcher = Current?.Dispatcher;
+            if (dispatcher is null || dispatcher.HasShutdownStarted) return;
+            dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (string.Equals(_themeSetting, "System", StringComparison.Ordinal)) ApplyTheme("System");
+            }));
+        }
+        catch
+        {
+            // 事件到达时应用正在退出，忽略。
+        }
     }
 
     public static void ApplyTheme(string? theme)
     {
         if (Current is null) return;
-        Current.ThemeMode = theme switch
+        _themeSetting = theme switch
+        {
+            "Light" => "Light",
+            "Dark" => "Dark",
+            _ => "System",
+        };
+        Current.ThemeMode = _themeSetting switch
         {
             "Light" => ThemeMode.Light,
             "Dark" => ThemeMode.Dark,
             _ => ThemeMode.System,
         };
 
-        var isDark = theme == "Dark" || (theme != "Light" && SystemPrefersDark());
+        var isDark = _themeSetting == "Dark" || (_themeSetting == "System" && SystemPrefersDark());
         ApplyPalette(isDark ? DarkPalette : LightPalette);
     }
 

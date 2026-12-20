@@ -182,6 +182,8 @@ public partial class FillDialog : Window
         CatalogSearchHost.Visibility = Visibility.Collapsed;
         CandidateList.Visibility = Visibility.Collapsed;
         ShowCatalogPrompt();
+        SetForceCheckSilently(false);
+        RefreshPlan();
     }
 
     private void UpdateCatalogActionVisibility()
@@ -303,7 +305,7 @@ public partial class FillDialog : Window
         CatalogTabButton.Content = $"models.dev · {_allCandidateItems.Count} 候选";
         CatalogSearchHost.Visibility = Visibility.Visible;
         CatalogEmptyText.Visibility = Visibility.Collapsed;
-        ApplyCandidateFilter("");
+        ApplyCandidateFilter("", cancelPendingForce: false);
     }
 
     private void CandidateSearch_TextChanged(object sender, TextChangedEventArgs e)
@@ -314,7 +316,7 @@ public partial class FillDialog : Window
         if (_catalogLoaded) ApplyCandidateFilter(CandidateSearchBox.Text);
     }
 
-    private void ApplyCandidateFilter(string query)
+    private void ApplyCandidateFilter(string query, bool cancelPendingForce = true)
     {
         var q = (query ?? "").Trim();
         var filtered = q.Length == 0
@@ -349,7 +351,7 @@ public partial class FillDialog : Window
 
         _visibleCandidateCount = filtered.Count;
         UpdateCatalogCardTitle(filtered.Count);
-        SetForceCheckSilently(false);
+        if (cancelPendingForce) SetForceCheckSilently(false);
         UpdateCatalogActionVisibility();
         RefreshPlan();
     }

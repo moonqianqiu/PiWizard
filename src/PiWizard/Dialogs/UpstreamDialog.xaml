@@ -23,7 +23,7 @@
             <Border DockPanel.Dock="Bottom" Style="{StaticResource DialogFooter}">
                 <Grid>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
-                        <Button Content="全选未配置" Click="SelectAll_Click" Height="34" Margin="0,0,6,0"/>
+                        <Button Content="全选当前结果" ToolTip="只勾选当前筛选结果中未配置的模型" Click="SelectAll_Click" Height="34" Margin="0,0,6,0"/>
                         <Button Content="清空" Click="ClearAll_Click" Height="34"/>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
