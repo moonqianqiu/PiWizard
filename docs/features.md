@@ -85,7 +85,7 @@ API Key 支持 pi 的三种写法：
 
 ## 写前校验与快照
 
-- 模型 `id` 必填；非内置 Provider 缺少 `api` / `baseUrl` 报错；重复模型 ID 报错；未知 `api`、`reasoning` / `contextWindow` / `maxTokens` 类型或取值错误、`thinkingLevelMap` 值不是字符串或 `null`、`headers` / `compat` 类型错误、`oauth` 与 `baseUrl` 不匹配、`cost` 缺项 / 负数 / `imageOutput` / `tiers` 格式错误、`input` 不是数组或含非法值、`promptCache` / `inputLimits` / `samplingParamsByThinkingLevel` 格式错误等给出提醒；`modelOverrides` 的 `cost` 允许只写部分费率。
+- 模型 `id` 必填；非内置 Provider 缺少 `api` / `baseUrl` 报错；重复模型 ID 报错；未知 `api`、`name` / `baseUrl` / `apiKey` / `api` 不是非空字符串、`reasoning` / `contextWindow` / `maxTokens` 类型或取值错误（数值字段必须是 JSON 数字，不接受数字字符串）、`thinkingLevelMap` 值不是字符串或 `null`、`headers` / `compat` 类型错误、`oauth` 与 `baseUrl` 不匹配、`cost` 缺项 / 非数字 / 负数 / `imageOutput` / `tiers` 格式错误、`input` 不是数组或含非法值、`promptCache` / `inputLimits`（含 `jpegQuality` 必须为 1–100 整数）/ `samplingParamsByThinkingLevel` 格式错误等给出提醒；`modelOverrides` 的 `cost` 允许只写部分费率。
 - 加载 `models.json` 时若存在重复字段名或非法 JSON 会直接报错并停止加载，不会用空白文档覆盖原文件。
 - 保存前自动把旧文件备份到程序目录 `.piwizard-backups/<目录名>-<路径哈希前8位>/`，保留份数可设置；每个配置目录独立隔离，切换目录后不会混入其他目录的快照。
 - 旧版散落在 `.piwizard-backups/` 根目录的快照会原样保留，但不自动迁移、不删除、不混入列表。

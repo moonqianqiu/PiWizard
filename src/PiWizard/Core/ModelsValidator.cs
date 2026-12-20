@@ -8,6 +8,8 @@ public sealed record ValidationIssue(bool IsError, string Message);
 /// <summary>保存前的轻量校验（不依赖官方 JSON Schema，但覆盖最容易出错的规则）。</summary>
 public static class ModelsValidator
 {
+    private static readonly string[] ProviderStringFields = { "name", "baseUrl", "apiKey", "api" };
+    private static readonly string[] ModelStringFields = { "name", "api", "baseUrl" };
     private static readonly string[] CostRequired = { "input", "output", "cacheRead", "cacheWrite" };
     private static readonly string[] TierRequired = { "inputTokensAbove", "input", "output", "cacheRead", "cacheWrite" };
     private static readonly string[] SamplingLevels = { "off", "minimal", "low", "medium", "high", "xhigh", "max" };
@@ -15,6 +17,26 @@ public static class ModelsValidator
 
     private static bool TryGetNonNull(JsonObject obj, string key, [NotNullWhen(true)] out JsonNode? node) =>
         obj.TryGetPropertyValue(key, out node) && node is not null;
+
+    private static bool TryGetNumber(JsonNode? node, out decimal value)
+    {
+        value = 0;
+        if (node is not JsonValue v || v.GetValueKind() != System.Text.Json.JsonValueKind.Number) return false;
+        if (J.ToDecimal(node) is not decimal parsed) return false;
+        value = parsed;
+        return true;
+    }
+
+    private static void ValidateNonEmptyString(
+        List<ValidationIssue> issues, string label, JsonObject obj, string field)
+    {
+        if (!TryGetNonNull(obj, field, out var node)) return;
+        var text = J.Str(obj, field);
+        if (text is null)
+            issues.Add(new ValidationIssue(false, $"{label} 的 {field} 必须是字符串"));
+        else if (string.IsNullOrWhiteSpace(text))
+            issues.Add(new ValidationIssue(false, $"{label} 的 {field} 不能为空"));
+    }
 
     private static JsonObject? GetObjectField(
         List<ValidationIssue> issues, string label, JsonObject parent, string field, string path)
@@ -138,12 +160,22 @@ public static class ModelsValidator
 
         ValidateHeaders(issues, label, prov);
         ValidateOptionalObject(issues, label, prov, "compat");
+
+        foreach (var field in ProviderStringFields)
+            ValidateNonEmptyString(issues, label, prov, field);
     }
 
     private static void ValidateModelFields(List<ValidationIssue> issues, string label, JsonObject model, bool isOverride)
     {
-        if (TryGetNonNull(model, "name", out _) && J.Str(model, "name") is null)
-            issues.Add(new ValidationIssue(false, $"{label} 的 name 必须是字符串"));
+        if (!isOverride)
+        {
+            foreach (var field in ModelStringFields)
+                ValidateNonEmptyString(issues, label, model, field);
+        }
+        else
+        {
+            ValidateNonEmptyString(issues, label, model, "name");
+        }
 
         if (TryGetNonNull(model, "reasoning", out var reasoningNode) && J.ToBool(reasoningNode) is null)
             issues.Add(new ValidationIssue(false, $"{label} 的 reasoning 必须是布尔值"));
@@ -197,7 +229,7 @@ public static class ModelsValidator
     private static void ValidatePositiveNumber(List<ValidationIssue> issues, string label, JsonObject model, string field)
     {
         if (!model.TryGetPropertyValue(field, out var node)) return;
-        if (node is null || J.ToDecimal(node) is not decimal value || value <= 0)
+        if (!TryGetNumber(node, out var value) || value <= 0)
             issues.Add(new ValidationIssue(false, $"{label} 的 {field} 必须是正数"));
     }
 
@@ -208,23 +240,20 @@ public static class ModelsValidator
 
         foreach (var key in CostRequired)
         {
-            if (J.ToDecimal(cost[key]) is decimal value)
+            if (!cost.TryGetPropertyValue(key, out var node) || node is null)
             {
-                if (value < 0)
-                    issues.Add(new ValidationIssue(false, $"{label} 的 cost.{key} 不能为负数"));
+                if (requireFullCost)
+                    issues.Add(new ValidationIssue(false, $"{label} 的 cost 缺少 {key}（schema 要求四项必填）"));
+                continue;
             }
-            else if (requireFullCost)
-            {
-                issues.Add(new ValidationIssue(false, $"{label} 的 cost 缺少 {key}（schema 要求四项必填）"));
-            }
-            else if (cost.ContainsKey(key))
-            {
+            if (!TryGetNumber(node, out var value))
                 issues.Add(new ValidationIssue(false, $"{label} 的 cost.{key} 必须是数字"));
-            }
+            else if (value < 0)
+                issues.Add(new ValidationIssue(false, $"{label} 的 cost.{key} 不能为负数"));
         }
 
         if (TryGetNonNull(cost, "imageOutput", out var imageOutputNode) &&
-            (J.ToDecimal(imageOutputNode) is not decimal imageOutput || imageOutput < 0))
+            (!TryGetNumber(imageOutputNode, out var imageOutput) || imageOutput < 0))
         {
             issues.Add(new ValidationIssue(false, $"{label} 的 cost.imageOutput 必须是非负数"));
         }
@@ -246,7 +275,7 @@ public static class ModelsValidator
 
             foreach (var key in TierRequired)
             {
-                if (J.ToDecimal(tier[key]) is not decimal value || value < 0)
+                if (!TryGetNumber(tier[key], out var value) || value < 0)
                     issues.Add(new ValidationIssue(false, $"{label} 的 cost.tiers[{i}].{key} 必须是非负数"));
             }
         }
@@ -260,7 +289,7 @@ public static class ModelsValidator
         foreach (var key in PromptCacheFields)
         {
             if (!TryGetNonNull(cache, key, out var valueNode)) continue;
-            if (J.ToDecimal(valueNode) is not decimal value || value <= 0)
+            if (!TryGetNumber(valueNode, out var value) || value <= 0)
                 issues.Add(new ValidationIssue(false, $"{label} 的 promptCache.{key} 必须是正数"));
         }
     }
@@ -284,9 +313,9 @@ public static class ModelsValidator
         ValidatePositiveInteger(issues, label, resize, "maxHeight", "inputLimits.images.resize.maxHeight");
         ValidatePositiveInteger(issues, label, resize, "maxBytes", "inputLimits.images.resize.maxBytes");
         if (TryGetNonNull(resize, "jpegQuality", out var qualityNode) &&
-            (J.ToDecimal(qualityNode) is not decimal quality || quality < 1 || quality > 100))
+            (!TryGetNumber(qualityNode, out var quality) || quality < 1 || quality > 100 || quality != decimal.Truncate(quality)))
         {
-            issues.Add(new ValidationIssue(false, $"{label} 的 inputLimits.images.resize.jpegQuality 必须在 1 到 100 之间"));
+            issues.Add(new ValidationIssue(false, $"{label} 的 inputLimits.images.resize.jpegQuality 必须是 1 到 100 之间的整数"));
         }
     }
 
@@ -294,7 +323,7 @@ public static class ModelsValidator
         List<ValidationIssue> issues, string label, JsonObject obj, string field, string path)
     {
         if (!TryGetNonNull(obj, field, out var node)) return;
-        if (J.ToDecimal(node) is not decimal value || value <= 0 || value != decimal.Truncate(value))
+        if (!TryGetNumber(node, out var value) || value <= 0 || value != decimal.Truncate(value))
             issues.Add(new ValidationIssue(false, $"{label} 的 {path} 必须是正整数"));
     }
 

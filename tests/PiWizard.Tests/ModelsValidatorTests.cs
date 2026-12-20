@@ -186,4 +186,62 @@ public class ModelsValidatorTests
         Assert.Contains(issues, i => !i.IsError && i.Message.Contains("contextWindow 必须是正数"));
         Assert.Contains(issues, i => !i.IsError && i.Message.Contains("maxTokens 必须是正数"));
     }
+
+    [Fact]
+    public void Numeric_strings_are_rejected_for_number_fields()
+    {
+        var root = Parse("""
+        {"providers":{"p":{"baseUrl":"https://x/v1","api":"openai-completions","models":[{"id":"m1","contextWindow":"128000","maxTokens":"4096","cost":{"input":"1","output":2,"cacheRead":0,"cacheWrite":0}}]}}}
+        """);
+        var issues = ModelsValidator.Validate(root);
+        Assert.Contains(issues, i => i.Message.Contains("contextWindow 必须是正数"));
+        Assert.Contains(issues, i => i.Message.Contains("maxTokens 必须是正数"));
+        Assert.Contains(issues, i => i.Message.Contains("cost.input 必须是数字"));
+        Assert.DoesNotContain(issues, i => i.Message.Contains("cost 缺少 input"));
+    }
+
+    [Fact]
+    public void Jpeg_quality_must_be_an_integer_in_range()
+    {
+        var root = Parse("""
+        {"providers":{"p":{"baseUrl":"https://x/v1","api":"openai-completions","models":[{"id":"m1","inputLimits":{"images":{"resize":{"jpegQuality":85.5}}}}]}}}
+        """);
+        var issues = ModelsValidator.Validate(root);
+        Assert.Contains(issues, i => i.Message.Contains("jpegQuality"));
+    }
+
+    [Fact]
+    public void Model_cost_missing_field_message_is_not_used_for_wrong_type()
+    {
+        var root = Parse("""
+        {"providers":{"openai":{"modelOverrides":{"gpt-x":{"cost":{"input":"1"}}}}}}
+        """);
+        var issues = ModelsValidator.Validate(root);
+        Assert.Contains(issues, i => i.Message.Contains("cost.input 必须是数字"));
+        Assert.DoesNotContain(issues, i => i.Message.Contains("cost 缺少"));
+    }
+
+    [Fact]
+    public void Provider_string_fields_must_be_non_empty_strings()
+    {
+        var root = Parse("""
+        {"providers":{"p":{"name":123,"baseUrl":"","apiKey":"","api":"openai-completions","models":[{"id":"m1"}]}}}
+        """);
+        var issues = ModelsValidator.Validate(root);
+        Assert.Contains(issues, i => i.Message.Contains("Provider \"p\" 的 name 必须是字符串"));
+        Assert.Contains(issues, i => i.Message.Contains("Provider \"p\" 的 baseUrl 不能为空"));
+        Assert.Contains(issues, i => i.Message.Contains("Provider \"p\" 的 apiKey 不能为空"));
+    }
+
+    [Fact]
+    public void Model_name_and_override_fields_must_be_non_empty_strings()
+    {
+        var root = Parse("""
+        {"providers":{"p":{"baseUrl":"https://x/v1","api":"openai-completions","models":[{"id":"m1","name":"","api":12,"baseUrl":"   "}]}}}
+        """);
+        var issues = ModelsValidator.Validate(root);
+        Assert.Contains(issues, i => i.Message.Contains("的 name 不能为空"));
+        Assert.Contains(issues, i => i.Message.Contains("的 api 必须是字符串"));
+        Assert.Contains(issues, i => i.Message.Contains("的 baseUrl 不能为空"));
+    }
 }
