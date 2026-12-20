@@ -273,7 +273,6 @@ public partial class FillDialog : Window
         if (cat.Catalog is null)
         {
             ShowCatalogUnavailable(cat.Message);
-            RefreshPlan();
             return;
         }
 

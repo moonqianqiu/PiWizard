@@ -9,7 +9,7 @@ namespace PiWizard;
 
 public partial class App : Application
 {
-    private static string _themeSetting = "System";
+    private static ThemeMode _themeSetting = ThemeMode.System;
     private static bool _themeEventsHooked;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -46,14 +46,14 @@ public partial class App : Application
 
     private static void OnUserPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
     {
-        if (!string.Equals(_themeSetting, "System", StringComparison.Ordinal)) return;
+        if (_themeSetting != ThemeMode.System) return;
         try
         {
             var dispatcher = Current?.Dispatcher;
             if (dispatcher is null || dispatcher.HasShutdownStarted) return;
             dispatcher.BeginInvoke(new Action(() =>
             {
-                if (string.Equals(_themeSetting, "System", StringComparison.Ordinal)) ApplyTheme("System");
+                if (_themeSetting == ThemeMode.System) ApplyTheme("System");
             }));
         }
         catch
@@ -67,18 +67,14 @@ public partial class App : Application
         if (Current is null) return;
         _themeSetting = theme switch
         {
-            "Light" => "Light",
-            "Dark" => "Dark",
-            _ => "System",
-        };
-        Current.ThemeMode = _themeSetting switch
-        {
             "Light" => ThemeMode.Light,
             "Dark" => ThemeMode.Dark,
             _ => ThemeMode.System,
         };
+        Current.ThemeMode = _themeSetting;
 
-        var isDark = _themeSetting == "Dark" || (_themeSetting == "System" && SystemPrefersDark());
+        var isDark = _themeSetting == ThemeMode.Dark
+                     || (_themeSetting == ThemeMode.System && SystemPrefersDark());
         ApplyPalette(isDark ? DarkPalette : LightPalette);
     }
 

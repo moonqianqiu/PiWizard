@@ -88,9 +88,7 @@ public partial class UpstreamDialog : Window
 
     private void ApplyFilter()
     {
-        var q = SearchBox.Text.Trim();
-        var onlyUnconfigured = OnlyUnconfiguredBox.IsChecked == true;
-        _visibleRows = FilterRows(_rows, q, onlyUnconfigured);
+        _visibleRows = FilterRows(_rows, SearchBox.Text, OnlyUnconfiguredBox.IsChecked == true);
         ModelList.ItemsSource = _visibleRows;
         UpdateOkEnabled();
     }
@@ -103,8 +101,8 @@ public partial class UpstreamDialog : Window
             (q.Length == 0 || r.SearchText.Contains(q, StringComparison.OrdinalIgnoreCase))).ToList();
     }
 
-    internal static List<Row> SelectAllTargets(IEnumerable<Row> visibleRows) =>
-        visibleRows.Where(r => r.CanCheck).ToList();
+    internal static IEnumerable<Row> SelectAllTargets(IEnumerable<Row> visibleRows) =>
+        visibleRows.Where(r => r.CanCheck);
 
     internal static bool ShouldEnableOk(IEnumerable<Row> rows) =>
         rows.Any(r => r.CanCheck && r.IsChecked);
@@ -117,7 +115,7 @@ public partial class UpstreamDialog : Window
 
     private void SelectAll_Click(object sender, RoutedEventArgs e)
     {
-        foreach (var r in UpstreamDialog.SelectAllTargets(_visibleRows)) r.IsChecked = true;
+        foreach (var r in SelectAllTargets(_visibleRows)) r.IsChecked = true;
         UpdateOkEnabled();
     }
 

@@ -10,6 +10,9 @@ namespace PiWizard.Core;
 /// </summary>
 public sealed class SnapshotManager
 {
+    private const string SnapshotPrefix = "models-";
+    private const string TimestampFormat = "yyyyMMdd-HHmmss";
+
     /// <summary>快照根目录（程序目录下的 .piwizard-backups）。</summary>
     public string RootPath { get; }
 
@@ -87,8 +90,8 @@ public sealed class SnapshotManager
     {
         if (!File.Exists(sourceFile)) return null;
         Directory.CreateDirectory(DirectoryPath);
-        var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
-        var prefix = suffix is null ? $"models-{stamp}" : $"models-{stamp}-{suffix}";
+        var stamp = DateTime.Now.ToString(TimestampFormat);
+        var prefix = suffix is null ? $"{SnapshotPrefix}{stamp}" : $"{SnapshotPrefix}{stamp}-{suffix}";
         var dest = Path.Combine(DirectoryPath, prefix + ".json");
         var n = 2;
         while (File.Exists(dest))
@@ -138,9 +141,11 @@ public sealed class SnapshotManager
     public static DateTime GetSnapshotTime(FileInfo file)
     {
         var name = file.Name;
-        if (name.StartsWith("models-", StringComparison.Ordinal) && name.Length >= 22 &&
-            DateTime.TryParseExact(name.Substring(7, 15), "yyyyMMdd-HHmmss", CultureInfo.InvariantCulture,
-                DateTimeStyles.None, out var stamped))
+        if (name.StartsWith(SnapshotPrefix, StringComparison.Ordinal) &&
+            name.Length >= SnapshotPrefix.Length + TimestampFormat.Length &&
+            DateTime.TryParseExact(
+                name.Substring(SnapshotPrefix.Length, TimestampFormat.Length),
+                TimestampFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var stamped))
         {
             return stamped;
         }

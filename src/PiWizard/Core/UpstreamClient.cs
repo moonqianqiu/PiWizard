@@ -34,6 +34,9 @@ public static class UpstreamClient
 {
     private const int MaxPages = 20;
 
+    private static bool IsBuiltinProvider(string? providerId) =>
+        BuiltinProviders.IsBuiltin(providerId?.Trim() ?? "");
+
     public static string? ResolveBaseUrl(string? api, string? providerId, string? providerBaseUrl)
     {
         if (!string.IsNullOrWhiteSpace(providerBaseUrl)) return providerBaseUrl.Trim();
@@ -44,7 +47,7 @@ public static class UpstreamClient
         if (!string.IsNullOrWhiteSpace(builtinBase)) return builtinBase;
 
         // 已知内置 Provider 但找不到对应协议的默认地址时，不再误落到 OpenAI 公共端点。
-        if (BuiltinProviders.IsBuiltin(providerId?.Trim() ?? "")) return null;
+        if (IsBuiltinProvider(providerId)) return null;
 
         return family switch
         {
@@ -62,22 +65,21 @@ public static class UpstreamClient
         var (defaultApi, _) = BuiltinProviders.ResolveEndpointDefaults(providerId, api);
         var effectiveApi = string.IsNullOrWhiteSpace(api) ? defaultApi : api.Trim();
         var family = AiApis.Family(effectiveApi);
+        var builtinProvider = IsBuiltinProvider(providerId);
         if (family == "unknown")
         {
-            if (string.IsNullOrWhiteSpace(effectiveApi))
-            {
-                var error = BuiltinProviders.IsBuiltin(providerId?.Trim() ?? "")
-                    ? $"内置 Provider \"{providerId}\" 缺少可用的默认 api，请在 Provider 中显式填写 api 与 baseUrl"
-                    : "未设置 api，无法探测上游";
-                return UpstreamResult.Fail(error);
-            }
-            return UpstreamResult.Fail($"该 API 类型（{effectiveApi}）暂不支持上游探测（支持 openai-completions / openai-responses / anthropic-messages / google-generative-ai）");
+            if (!string.IsNullOrWhiteSpace(effectiveApi))
+                return UpstreamResult.Fail($"该 API 类型（{effectiveApi}）暂不支持上游探测（支持 openai-completions / openai-responses / anthropic-messages / google-generative-ai）");
+            var error = builtinProvider
+                ? $"内置 Provider \"{providerId}\" 缺少可用的默认 api，请在 Provider 中显式填写 api 与 baseUrl"
+                : "未设置 api，无法探测上游";
+            return UpstreamResult.Fail(error);
         }
 
         var baseUrl = ResolveBaseUrl(effectiveApi, providerId, providerBaseUrl);
         if (string.IsNullOrWhiteSpace(baseUrl))
         {
-            var error = BuiltinProviders.IsBuiltin(providerId?.Trim() ?? "") && string.IsNullOrWhiteSpace(providerBaseUrl)
+            var error = builtinProvider && string.IsNullOrWhiteSpace(providerBaseUrl)
                 ? $"内置 Provider \"{providerId}\" 缺少可用的默认 baseUrl，请在 Provider 中显式填写 baseUrl"
                 : "缺少 baseUrl，无法探测上游";
             return UpstreamResult.Fail(error);

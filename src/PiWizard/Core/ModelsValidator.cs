@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace PiWizard.Core;
@@ -9,7 +10,6 @@ public sealed record ValidationIssue(bool IsError, string Message);
 public static class ModelsValidator
 {
     private static readonly string[] ProviderStringFields = { "name", "baseUrl", "apiKey", "api" };
-    private static readonly string[] ModelStringFields = { "name", "api", "baseUrl" };
     private static readonly string[] CostRequired = { "input", "output", "cacheRead", "cacheWrite" };
     private static readonly string[] TierRequired = { "inputTokensAbove", "input", "output", "cacheRead", "cacheWrite" };
     private static readonly string[] SamplingLevels = { "off", "minimal", "low", "medium", "high", "xhigh", "max" };
@@ -21,7 +21,7 @@ public static class ModelsValidator
     private static bool TryGetNumber(JsonNode? node, out decimal value)
     {
         value = 0;
-        if (node is not JsonValue v || v.GetValueKind() != System.Text.Json.JsonValueKind.Number) return false;
+        if (node is not JsonValue v || v.GetValueKind() != JsonValueKind.Number) return false;
         if (J.ToDecimal(node) is not decimal parsed) return false;
         value = parsed;
         return true;
@@ -30,7 +30,7 @@ public static class ModelsValidator
     private static void ValidateNonEmptyString(
         List<ValidationIssue> issues, string label, JsonObject obj, string field)
     {
-        if (!TryGetNonNull(obj, field, out var node)) return;
+        if (!TryGetNonNull(obj, field, out _)) return;
         var text = J.Str(obj, field);
         if (text is null)
             issues.Add(new ValidationIssue(false, $"{label} 的 {field} 必须是字符串"));
@@ -167,14 +167,11 @@ public static class ModelsValidator
 
     private static void ValidateModelFields(List<ValidationIssue> issues, string label, JsonObject model, bool isOverride)
     {
+        ValidateNonEmptyString(issues, label, model, "name");
         if (!isOverride)
         {
-            foreach (var field in ModelStringFields)
-                ValidateNonEmptyString(issues, label, model, field);
-        }
-        else
-        {
-            ValidateNonEmptyString(issues, label, model, "name");
+            ValidateNonEmptyString(issues, label, model, "api");
+            ValidateNonEmptyString(issues, label, model, "baseUrl");
         }
 
         if (TryGetNonNull(model, "reasoning", out var reasoningNode) && J.ToBool(reasoningNode) is null)

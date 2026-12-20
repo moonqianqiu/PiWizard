@@ -61,23 +61,23 @@ public static class BuiltinProviders
 
     private static readonly Dictionary<string, BuiltinEndpoint[]> EndpointDefaults = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["anthropic"] = new[] { new BuiltinEndpoint("anthropic-messages", "https://api.anthropic.com") },
+        ["anthropic"] = Endpoint("anthropic-messages", "https://api.anthropic.com"),
         ["openai"] = new[]
         {
             new BuiltinEndpoint("openai-responses", "https://api.openai.com/v1"),
             new BuiltinEndpoint("openai-completions", "https://api.openai.com/v1"),
         },
-        ["deepseek"] = new[] { new BuiltinEndpoint("openai-completions", "https://api.deepseek.com") },
-        ["google"] = new[] { new BuiltinEndpoint("google-generative-ai", "https://generativelanguage.googleapis.com/v1beta") },
-        ["groq"] = new[] { new BuiltinEndpoint("openai-completions", "https://api.groq.com/openai/v1") },
-        ["cerebras"] = new[] { new BuiltinEndpoint("openai-completions", "https://api.cerebras.ai/v1") },
-        ["xai"] = new[] { new BuiltinEndpoint("openai-completions", "https://api.x.ai/v1") },
-        ["openrouter"] = new[] { new BuiltinEndpoint("openai-completions", "https://openrouter.ai/api/v1") },
-        ["huggingface"] = new[] { new BuiltinEndpoint("openai-completions", "https://router.huggingface.co/v1") },
-        ["moonshotai"] = new[] { new BuiltinEndpoint("openai-completions", "https://api.moonshot.ai/v1") },
-        ["moonshotai-cn"] = new[] { new BuiltinEndpoint("openai-completions", "https://api.moonshot.cn/v1") },
-        ["zai"] = new[] { new BuiltinEndpoint("openai-completions", "https://api.z.ai/api/coding/paas/v4") },
-        ["opencode-go"] = new[] { new BuiltinEndpoint("openai-completions", "https://opencode.ai/zen/go/v1") },
+        ["deepseek"] = Endpoint("openai-completions", "https://api.deepseek.com"),
+        ["google"] = Endpoint("google-generative-ai", "https://generativelanguage.googleapis.com/v1beta"),
+        ["groq"] = Endpoint("openai-completions", "https://api.groq.com/openai/v1"),
+        ["cerebras"] = Endpoint("openai-completions", "https://api.cerebras.ai/v1"),
+        ["xai"] = Endpoint("openai-completions", "https://api.x.ai/v1"),
+        ["openrouter"] = Endpoint("openai-completions", "https://openrouter.ai/api/v1"),
+        ["huggingface"] = Endpoint("openai-completions", "https://router.huggingface.co/v1"),
+        ["moonshotai"] = Endpoint("openai-completions", "https://api.moonshot.ai/v1"),
+        ["moonshotai-cn"] = Endpoint("openai-completions", "https://api.moonshot.cn/v1"),
+        ["zai"] = Endpoint("openai-completions", "https://api.z.ai/api/coding/paas/v4"),
+        ["opencode-go"] = Endpoint("openai-completions", "https://opencode.ai/zen/go/v1"),
         ["opencode"] = new[]
         {
             new BuiltinEndpoint("openai-completions", "https://opencode.ai/zen/v1"),
@@ -85,18 +85,20 @@ public static class BuiltinProviders
             new BuiltinEndpoint("google-generative-ai", "https://opencode.ai/zen/v1"),
             new BuiltinEndpoint("anthropic-messages", "https://opencode.ai/zen"),
         },
-        ["kimi-coding"] = new[] { new BuiltinEndpoint("anthropic-messages", "https://api.kimi.com/coding") },
-        ["minimax"] = new[] { new BuiltinEndpoint("anthropic-messages", "https://api.minimax.io/anthropic") },
-        ["minimax-cn"] = new[] { new BuiltinEndpoint("anthropic-messages", "https://api.minimaxi.com/anthropic") },
-        ["xiaomi"] = new[] { new BuiltinEndpoint("anthropic-messages", "https://api.xiaomimimo.com/anthropic") },
-        ["xiaomi-token-plan"] = new[] { new BuiltinEndpoint("anthropic-messages", "https://token-plan-cn.xiaomimimo.com/anthropic") },
-        ["xiaomi-token-plan-cn"] = new[] { new BuiltinEndpoint("anthropic-messages", "https://token-plan-cn.xiaomimimo.com/anthropic") },
-        ["xiaomi-token-plan-ams"] = new[] { new BuiltinEndpoint("anthropic-messages", "https://token-plan-ams.xiaomimimo.com/anthropic") },
-        ["xiaomi-token-plan-sgp"] = new[] { new BuiltinEndpoint("anthropic-messages", "https://token-plan-sgp.xiaomimimo.com/anthropic") },
-        ["fireworks"] = new[] { new BuiltinEndpoint("anthropic-messages", "https://api.fireworks.ai/inference") },
-        ["mistral"] = new[] { new BuiltinEndpoint("mistral-conversations", "https://api.mistral.ai") },
-        ["vercel-ai-gateway"] = new[] { new BuiltinEndpoint("anthropic-messages", "https://ai-gateway.vercel.sh") },
+        ["kimi-coding"] = Endpoint("anthropic-messages", "https://api.kimi.com/coding"),
+        ["minimax"] = Endpoint("anthropic-messages", "https://api.minimax.io/anthropic"),
+        ["minimax-cn"] = Endpoint("anthropic-messages", "https://api.minimaxi.com/anthropic"),
+        ["xiaomi"] = Endpoint("anthropic-messages", "https://api.xiaomimimo.com/anthropic"),
+        ["xiaomi-token-plan"] = Endpoint("anthropic-messages", "https://token-plan-cn.xiaomimimo.com/anthropic"),
+        ["xiaomi-token-plan-cn"] = Endpoint("anthropic-messages", "https://token-plan-cn.xiaomimimo.com/anthropic"),
+        ["xiaomi-token-plan-ams"] = Endpoint("anthropic-messages", "https://token-plan-ams.xiaomimimo.com/anthropic"),
+        ["xiaomi-token-plan-sgp"] = Endpoint("anthropic-messages", "https://token-plan-sgp.xiaomimimo.com/anthropic"),
+        ["fireworks"] = Endpoint("anthropic-messages", "https://api.fireworks.ai/inference"),
+        ["mistral"] = Endpoint("mistral-conversations", "https://api.mistral.ai"),
+        ["vercel-ai-gateway"] = Endpoint("anthropic-messages", "https://ai-gateway.vercel.sh"),
     };
+
+    private static BuiltinEndpoint[] Endpoint(string api, string baseUrl) => new[] { new BuiltinEndpoint(api, baseUrl) };
 
     public static bool IsBuiltin(string providerId) => EnvVars.ContainsKey(providerId);
 
@@ -108,9 +110,10 @@ public static class BuiltinProviders
     {
         var id = providerId?.Trim() ?? "";
         var explicitApi = configuredApi?.Trim();
+        var hasExplicitApi = !string.IsNullOrEmpty(explicitApi);
         if (id.Length == 0 || !EndpointDefaults.TryGetValue(id, out var options))
-            return (string.IsNullOrEmpty(explicitApi) ? null : explicitApi, null);
-        if (!string.IsNullOrEmpty(explicitApi))
+            return (hasExplicitApi ? explicitApi : null, null);
+        if (hasExplicitApi)
         {
             var match = options.FirstOrDefault(o => string.Equals(o.Api, explicitApi, StringComparison.Ordinal));
             return (explicitApi, match?.BaseUrl);
